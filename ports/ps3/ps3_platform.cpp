@@ -226,14 +226,6 @@ extern "C" int __libc_lock_close_recursive(__libc_lock_t *lock)
 }
 #endif
 
-#ifdef PS3
-// Priority and stack of the main thread. Without this the executable has no .sys_proc_param section: a program started by
-// ps3load gets the stack the loader asks for (1 MB, seen in the log), but one started from the XMB (the installed package) gets the
-// console's default, much smaller one. The game builds its stage (all maps) on the stack in game::initGame, and the game froze
-// right there, only when started from the package. Same values as the PSL1GHT samples; the malloc page size is 1 MB.
-SYS_PROCESS_PARAM(1001, 0x100000)
-#endif
-
 namespace ps3_platform {
 
 #ifdef PS3
