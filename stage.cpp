@@ -40,6 +40,7 @@ stage::stage(int setStageN, classPlayer* set_player_ref) : stage_is_loaded(false
     autoscroll_timer = 0;
 
     _player_ref = set_player_ref;
+    PS3_STEP("stage constructed", NULL);
 }
 
 // ********************************************************************************************** //

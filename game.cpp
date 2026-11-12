@@ -113,9 +113,13 @@ void game::initGame()
 #ifdef PSP
     psp_platform::log("initGame: begin");
 #endif
+    PS3_STEP("initGame: player initialize", NULL);
     player1.initialize();
+    PS3_STEP("initGame: building the stage", NULL);
     loaded_stage = stage(currentStage, &player1);
+    PS3_STEP("initGame: stage assigned", NULL);
     player1.initFrames();
+    PS3_STEP("initGame: player frames ready", NULL);
     player1.set_is_player(true);
     player1.reset_hp();
     config_manager.set_player_ref(&player1);

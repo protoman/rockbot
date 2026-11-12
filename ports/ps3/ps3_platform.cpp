@@ -24,6 +24,7 @@
 #include <exception>
 #include <new>
 #include <io/pad.h>
+#include <sys/process.h>
 #include <rsx/rsx.h>
 #include <rsx/commands.h>
 #endif
@@ -225,6 +226,14 @@ extern "C" int __libc_lock_close_recursive(__libc_lock_t *lock)
 }
 #endif
 
+#ifdef PS3
+// Priority and stack of the main thread. Without this the executable has no .sys_proc_param section: a program started by
+// ps3load gets the stack the loader asks for (1 MB, seen in the log), but one started from the XMB (the installed package) gets the
+// console's default, much smaller one. The game builds its stage (all maps) on the stack in game::initGame, and the game froze
+// right there, only when started from the package. Same values as the PSL1GHT samples; the malloc page size is 1 MB.
+SYS_PROCESS_PARAM(1001, 0x100000)
+#endif
+
 namespace ps3_platform {
 
 #ifdef PS3
@@ -278,6 +287,15 @@ void setup(const char *argv0)
 #ifdef PS3
     sysUtilRegisterCallback(SYSUTIL_EVENT_SLOT1, exit_request_callback, NULL);
     start_support_threads();
+    {
+        // how the process was started shows in the main thread's stack size (1 MB from SYS_PROCESS_PARAM; before it, the
+        // console's default when started from the package)
+        sys_ppu_thread_stack_t st;
+        st.addr = NULL;
+        st.size = 0;
+        sysThreadGetStackInformation(&st);
+        log("process: main thread stack %u bytes", (unsigned)st.size);
+    }
 #endif
     if (argv0 != NULL && argv0[0] == '/') {
         g_app_path = dirname_of(std::string(argv0));
