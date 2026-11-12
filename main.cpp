@@ -363,6 +363,28 @@ void detect_language() {
 }
 
 
+#ifdef PS3
+// The system asked the game to quit (PS button > Quit Game). Same as "QUIT GAME" in the weapons menu, without the question
+// (the system asked it already): save the game, then leave. Called by ps3_platform::update() on the game thread; nothing is
+// saved before a game was started (title screen, save selection).
+void ps3_quit_by_system_request()
+{
+    static bool quitting = false;
+    if (quitting == true) {
+        return;
+    }
+    quitting = true;
+    if (gameControl.game_started() == true) {
+        PS3_STEP("system quit request: saving the game", NULL);
+        gameControl.save_game();
+    }
+    PS3_STEP("system quit request: leaving", NULL);
+    soundManager.close_audio();
+    graphicsLib::safe_sdl_quit();
+    exit(0);
+}
+#endif
+
 void main_loop()
 {
 #ifdef PS3

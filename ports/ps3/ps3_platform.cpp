@@ -31,6 +31,9 @@
 #include <rsx/commands.h>
 #endif
 
+// defined in main.cpp: save the game (when one was started) and leave, like QUIT GAME in the weapons menu
+extern void ps3_quit_by_system_request();
+
 namespace ps3_platform {
 
 namespace {
@@ -944,8 +947,9 @@ void update()
         static unsigned int polls_since = 0;
         if (first_seen_ms == 0) {
             first_seen_ms = now_ms == 0 ? 1 : now_ms;
-            log("exit requested (PS button): waiting for the game to quit by itself");
+            log("exit requested (PS button): saving the game and leaving");
             log_flush();
+            ps3_quit_by_system_request(); // saves like QUIT GAME in the weapons menu and exits; the 3 s limit below is the fallback
         }
         polls_since++;
         // the game is alive (it keeps polling) but ignores the request: stuck in a loop that does not check for it
