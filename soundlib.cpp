@@ -34,6 +34,7 @@ soundLib::~soundLib()
 
 void soundLib::init_audio_system()
 {
+    PS3_STEP("enter: soundLib::init_audio_system", NULL);
     int bitrate = MIX_DEFAULT_FREQUENCY;
     int channels = MIX_DEFAULT_CHANNELS;
 #if defined(ANDROID) || defined(POCKETGO)
@@ -300,6 +301,7 @@ void soundLib::load_all_sfx() {
 
 
 void soundLib::load_music(std::string music_file) {
+    PS3_STEP("enter: soundLib::load_music", NULL);
 	string filename;
 
     unload_music();
@@ -365,6 +367,7 @@ void soundLib::unload_music()
 
 
 void soundLib::play_music() {
+    PS3_STEP("enter: soundLib::play_music", NULL);
 
     if (SharedData::get_instance()->game_config.sound_enabled == false) {
         return;
@@ -425,6 +428,7 @@ void soundLib::play_boss_music() {
 }
 
 void soundLib::load_stage_music(std::string filename) {
+    PS3_STEP("enter: soundLib::load_stage_music", NULL);
     is_playing_boss_music = false;
 #ifdef ANDROID
         __android_log_print(ANDROID_LOG_INFO, "###ROCKBOT###", "### SOUNDLIB::load_stage_music[%s] ###", filename.c_str());

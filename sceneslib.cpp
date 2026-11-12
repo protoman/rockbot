@@ -130,6 +130,7 @@ void scenesLib::draw_main()
 // ********************************************************************************************** //
 void scenesLib::main_screen()
 {
+    PS3_STEP("enter: scenesLib::main_screen", NULL);
 
     leave_game = false;
     input.clean();
@@ -558,6 +559,7 @@ void scenesLib::show_bosses_ending()
 
 short scenesLib::pick_stage(int last_stage)
 {
+    PS3_STEP("enter: scenesLib::pick_stage", NULL);
     if (game_save.stages[INTRO_STAGE] == 0) {
         return 0;
     }
@@ -784,6 +786,7 @@ Uint8 scenesLib::select_difficulty()
 
 short scenesLib::select_save(bool is_new_game)
 {
+    PS3_STEP("enter: scenesLib::select_save", NULL);
     int selected = 0;
     bool finished = false;
 

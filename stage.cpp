@@ -67,6 +67,7 @@ void stage::setNumber(int setNumber)
 //                                                                                                //
 // ********************************************************************************************** //
 void stage::load_stage() {
+    PS3_STEP("enter: stage::load_stage", NULL);
     if (number == -1) {
         graphLib.show_debug_msg("ERROR::stage::loadStage - stage number was not set, can't load it before setting the number");
 		return;
@@ -205,11 +206,13 @@ void stage::move_map(const short int move_x, const short int move_y)
 
 void stage::reload_stage()
 {
+    PS3_STEP("enter: stage::reload_stage", NULL);
     load_stage();
 }
 
 void stage::reset_current_map()
 {
+    PS3_STEP("enter: stage::reset_current_map", NULL);
     set_current_map(checkpoint.map);
     if (currentMap < 0 || currentMap >= PRELOAD_MAP_N) {
         return;

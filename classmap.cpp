@@ -121,6 +121,7 @@ void classMap::setMapNumber(int setMapN) {
 // ********************************************************************************************** //
 void classMap::loadMap()
 {
+    PS3_STEP("enter: classMap::loadMap", NULL);
 
 	if (stage_number == -1) {
         graphLib.show_debug_msg("ERROR::loadStage invalid number[-1]");
@@ -208,6 +209,7 @@ GameMediator::get_instance()->map_data[number].backgrounds[0].speed = 0;
 
 void classMap::show_map()
 {
+    PS3_STEP("enter: classMap::show_map", NULL);
     draw_dynamic_backgrounds();
     if (get_map_gfx_mode() == SCREEN_GFX_MODE_BACKGROUND) {
         draw_lib.show_gfx();
@@ -554,6 +556,7 @@ st_float_position *classMap::get_map_scrolling_ref()
 // ********************************************************************************************** //
 void classMap::load_map_npcs()
 {
+    PS3_STEP("enter: classMap::load_map_npcs", NULL);
     // store friends that have already left into a list to avoid re-adding them
     for (unsigned int i=0; i<_npc_list.size(); i++) {
         if (GameMediator::get_instance()->get_enemy(_npc_list.at(i).get_number())->behavior == NPC_BEHAVIOR_PLAYER_FRIEND && _npc_list.at(i).get_teleport_state() > 0) {
@@ -1342,6 +1345,7 @@ st_rectangle classMap::get_player_hitbox()
 //                                                                                                //
 // ********************************************************************************************** //
 void classMap::load_map_objects() {
+    PS3_STEP("enter: classMap::load_map_objects", NULL);
 	std::map<std::string, object>::iterator it;
 
 	// remove all elements currently in the list

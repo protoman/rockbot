@@ -221,6 +221,7 @@ static void replay_trace_projectile_paths()
 
 void game::show_game(bool can_characters_move, bool can_scroll_stage)
 {
+    PS3_STEP("enter: game::show_game", NULL);
     if (leave_game == true) {
         exit_game();
     }
@@ -355,6 +356,7 @@ st_float_position game::checkScrolling()
 // ********************************************************************************************** //
 void game::start_stage()
 {
+    PS3_STEP("enter: game::start_stage", NULL);
 #ifdef PSP
     psp_platform::log("start_stage: begin");
 #endif
@@ -423,6 +425,7 @@ void game::set_player_position_teleport_in(int initial_pos_x, int initial_pos_y)
 
 void game::show_player_teleport(int pos_x, int pos_y)
 {
+    PS3_STEP("enter: game::show_player_teleport", NULL);
     // find ground for player
     set_player_position_teleport_in(pos_x, pos_y);
     unsigned long end_time = timer.getTimer() + 1500;
@@ -547,6 +550,7 @@ void game::restart_stage()
 // ********************************************************************************************** //
 bool game::show_game_intro()
 {
+    PS3_STEP("enter: game::show_game_intro", NULL);
 
 
 #ifdef PSP
@@ -1855,6 +1859,7 @@ void game::game_pause()
 
 void game::game_unpause()
 {
+    PS3_STEP("enter: game::game_unpause", NULL);
     timer.unpause();
     input.read_input();
     player1.restore_input();
@@ -2401,6 +2406,7 @@ void game::remove_current_teleporter_from_list()
 
 void game::select_game_screen()
 {
+    PS3_STEP("enter: game::select_game_screen", NULL);
     if (is_game_selected) {
         return;
     }

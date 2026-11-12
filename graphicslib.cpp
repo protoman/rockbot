@@ -143,6 +143,7 @@ bool graphicsLib::initGraphics()
     // subsystem hangs during SDL_Init with the current SDK.
     if (SDLL_Init(SDL_INIT_VIDEO|SDL_INIT_TIMER|SDL_INIT_AUDIO) < 0 ) {
 #else
+    PS3_STEP("initGraphics: about to call SDL_Init (video, joystick, timer, audio)", NULL);
     if (SDLL_Init(SDL_INIT_VIDEO|SDL_INIT_JOYSTICK|SDL_INIT_TIMER|SDL_INIT_AUDIO) < 0 ) {
 #endif
 #ifdef SWITCH
@@ -154,6 +155,7 @@ bool graphicsLib::initGraphics()
     }
 #endif
 	sdl_initialized = true;
+    PS3_STEP("initGraphics: SDL_Init done", NULL);
 
 #if defined(WII)
     if (SDLL_NumJoysticks() <= 0) {
@@ -165,13 +167,16 @@ bool graphicsLib::initGraphics()
         exit(-1);
     }
 #endif
+    PS3_STEP("initGraphics: about to init the joysticks", NULL);
 	input.init_joystick();
+    PS3_STEP("initGraphics: joysticks done, about to init TTF", NULL);
 
     fflush(stdout);
 
     // FONT
 
     SDLL_TTF_Init();
+    PS3_STEP("initGraphics: TTF ready, about to open the font files", NULL);
 
     filename = GAMEPATH + std::string("/fonts/pressstart2p.ttf");
     filename = StringUtils::clean_filename(filename);
@@ -199,6 +204,7 @@ bool graphicsLib::initGraphics()
 		return false;
     } else {
 
+        PS3_STEP("initGraphics: about to load the fonts", NULL);
         font = SDLL_TTF_OpenFontRW(fileRW, 1, FONT_SIZE);
         // outline-font
         outline_font = SDLL_TTF_OpenFontRW(fileOutlineRW, 1, FONT_SIZE);
@@ -224,6 +230,7 @@ bool graphicsLib::initGraphics()
 
 
 	// GAME SCREEN
+    PS3_STEP("initGraphics: fonts ready, about to hide the cursor and set the video mode", NULL);
     SDLL_ShowCursor( SDL_DISABLE );
 #ifdef PC
     // Hardware acceleration hints for SDL 1.2
@@ -273,6 +280,7 @@ void graphicsLib::update_screen_mode()
 
 void graphicsLib::load_shared_graphics()
 {
+    PS3_STEP("enter: graphicsLib::load_shared_graphics", NULL);
     std::string filename = GAMEPATH + "shared/images/config_bg.png";
     surfaceFromFile(filename, &config_menu);
 
@@ -292,6 +300,7 @@ void graphicsLib::load_shared_graphics()
 
 void graphicsLib::preload()
 {
+    PS3_STEP("enter: graphicsLib::preload", NULL);
     load_icons();
     preload_faces();
     preload_images();
@@ -508,6 +517,7 @@ void graphicsLib::surfaceFromFile(const std::string& filename, struct graphicsLi
 
 void graphicsLib::loadTileset(std::string file)
 {
+    PS3_STEP("enter: graphicsLib::loadTileset", NULL);
     PS3_STEP("loadTileset", file.c_str());
     string filename = FILEPATH + "images/tilesets/" + file;
 
@@ -2322,6 +2332,7 @@ void graphicsLib::anim_stars() {
 
 void graphicsLib::set_video_mode()
 {
+    PS3_STEP("enter: graphicsLib::set_video_mode", NULL);
 #ifdef DINGUX
     game_screen = SDLL_SetVideoMode(RES_W, RES_H, VIDEO_MODE_COLORS, SDL_SWSURFACE);
 #elif POCKETGO

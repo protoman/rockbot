@@ -4,6 +4,9 @@ extern std::string FILEPATH;
 extern std::string GAMEPATH;
 
 #include "soundlib.h"
+#ifdef PS3
+#include "ports/ps3/ps3_platform.h"
+#endif
 extern soundLib soundManager;
 
 // Global static pointer used to ensure a single instance of the class.
@@ -66,6 +69,7 @@ SoundChunk *GameMediator::get_shared_sfx(string filename)
 
 void GameMediator::preload_projectile_sfx()
 {
+    PS3_STEP("enter: GameMediator::preload_projectile_sfx", NULL);
     // Same file-name rules as projectilelib.cpp (valid audio extension). The first use of a sound
     // otherwise loads and converts the file while playing: a visible stall on slow storage (PSP).
     for (size_t i = 0; i < projectile_list.size(); i++) {
@@ -85,6 +89,7 @@ void GameMediator::preload_projectile_sfx()
 // (a visible stall on slow storage). Only files that exist are loaded, so a game without them stays quiet.
 void GameMediator::preload_gameplay_sfx()
 {
+    PS3_STEP("enter: GameMediator::preload_gameplay_sfx", NULL);
     const char *game_sfx[] = { "classic_style_door_open.wav", "enter_platform.wav", "teleporter_activated.wav" };
     const char *shared_sfx[] = { "thunder.wav", "dinosaur_growl.wav" };
     for (size_t i = 0; i < sizeof(game_sfx) / sizeof(game_sfx[0]); i++) {

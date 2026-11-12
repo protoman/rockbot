@@ -391,6 +391,7 @@ int main(int argc, char *argv[])
     ps3_platform::setup(argc > 0 ? argv[0] : NULL);
 #endif
     // a required game file that cannot be opened after the retries closes the game (see file/fio_diag.h)
+    PS3_STEP("main: about to enable fatal file errors", NULL);
     fio_diag::fatal_enabled() = true;
 #ifdef SWITCH
     switch_platform::setup();
@@ -408,7 +409,9 @@ int main(int argc, char *argv[])
 
     fflush(stdout);
 
+    PS3_STEP("main: about to find the data folder (get_filepath)", argv != NULL && argv[0] != NULL ? argv[0] : "(no argv0)");
     get_filepath(argv[0]);
+    PS3_STEP("main: data folder found", FILEPATH.c_str());
     // fallback in case getcwd returns null
     if (FILEPATH.size() == 0) {
         if (argvString.size() >= EXEC_NAME.size()) {
@@ -497,19 +500,24 @@ int main(int argc, char *argv[])
 
     fflush(stdout);
 
+    PS3_STEP("main: save folder is", SAVEPATH.c_str());
 
 #ifndef PLAYSTATION2
+    PS3_STEP("main: about to load the config", NULL);
     fio.load_config(SharedData::get_instance()->game_config);
+    PS3_STEP("main: config loaded", NULL);
 #endif
 
 #ifdef BOOT_LOG
     BOOT_LOG("main: config loaded, FILEPATH='%s'", FILEPATH.c_str());
 #endif
+    PS3_STEP("main: about to detect the language", NULL);
     detect_language();
     // force disable old music flag
     SharedData::get_instance()->game_config.android_use_mod_music = 0;
 
     // INIT GRAPHICS
+    PS3_STEP("main: about to init the graphics (SDL, fonts, video mode)", NULL);
     if (graphLib.initGraphics() != true) {
         fflush(stdout);
 #ifdef BOOT_LOG
@@ -536,8 +544,10 @@ int main(int argc, char *argv[])
     BOOT_LOG("main: graphics ok");
 #endif
     //GAMENAME = std::string("RockBot");
+    PS3_STEP("main: graphics ready, about to select the game", NULL);
     gameControl.select_game_screen();
     GAMENAME = gameControl.get_selected_game();
+    PS3_STEP("main: game selected", GAMENAME.c_str());
     graphLib.set_window_title(GAMENAME);
 #ifdef BOOT_LOG
     BOOT_LOG("main: game selected '%s'", GAMENAME.c_str());
@@ -572,10 +582,14 @@ int main(int argc, char *argv[])
 #ifdef PC
     graphLib.set_window_icon();
 #endif
+    PS3_STEP("main: about to read the game data file", FILEPATH.c_str());
     fio.read_game(game_data);
+    PS3_STEP("main: game data read, about to get the drop item ids", NULL);
 
     gameControl.get_drop_item_ids();
+    PS3_STEP("main: about to init the audio system", NULL);
     soundManager.init_audio_system();
+    PS3_STEP("main: audio system ready", NULL);
 
     // define SAVEPATH
 #ifdef PLAYSTATION2
@@ -593,12 +607,16 @@ int main(int argc, char *argv[])
 #endif
 
     // saves written when the game folder was still called RockDroid1/2
+    PS3_STEP("main: about to move saves of the old game folder name", NULL);
     fio.migrate_legacy_saves();
+    PS3_STEP("main: saves of the old name done", NULL);
 
 #ifdef BOOT_LOG
     BOOT_LOG("main: graphLib.preload");
 #endif
+    PS3_STEP("main: about to preload the graphics (graphLib.preload)", NULL);
     graphLib.preload();
+    PS3_STEP("main: graphLib.preload done", NULL);
 #ifdef BOOT_LOG
     BOOT_LOG("main: draw_lib.preload");
 #endif
@@ -608,9 +626,13 @@ int main(int argc, char *argv[])
     PS2_create_save_icons();
 #endif
 
+    PS3_STEP("main: about to preload draw_lib", NULL);
     draw_lib.preload();
+    PS3_STEP("main: draw_lib.preload done, about to preload the projectile sounds", NULL);
     GameMediator::get_instance()->preload_projectile_sfx();
+    PS3_STEP("main: projectile sounds done, about to preload the gameplay sounds", NULL);
     GameMediator::get_instance()->preload_gameplay_sfx();
+    PS3_STEP("main: preloads done", NULL);
 
 
 #ifdef BOOT_LOG
@@ -637,6 +659,7 @@ int main(int argc, char *argv[])
     }
 
     // INIT GAME
+    PS3_STEP("main: about to start the intro / main menu", NULL);
     if (GAME_FLAGS[FLAG_QUICKLOAD] == false) {
         if (gameControl.show_game_intro() == false) {
             return 0;
