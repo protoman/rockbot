@@ -173,7 +173,7 @@ echo "📝 Patching AndroidAppSettings.cfg..."
 APP_CPPFLAGS="$(printf '%s' "-DANDROID -DHANDHELD -std=c++11 -I. -I${NDK_SYSROOT_INC} -I${NDK_LIBCXX_INC} -I./aux_tools -I./character -I./character/movement -I./file -I./file/format -I./file/v4 -I./graphic -I./objects -I./options -I./ports/android -I./scenes" | tr -s '[:space:]' ' ')"
 
 if [[ "$VERSION_NUMBER" == "1" ]]; then
-    APP_FULL_NAME="net.upperland.rockbot"   # Google Play package of Rockbot 1 (Fire TV keeps net.upperland.rockdroid, native build only)
+    APP_FULL_NAME="net.upperland.rockdroid"   # Google Play package of Rockbot 1 (the Fire TV package is net.upperland.rockbot, native build only)
 else
     APP_FULL_NAME="net.upperland.rockdroid${VERSION_NUMBER}"
 fi
