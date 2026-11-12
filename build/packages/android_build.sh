@@ -168,8 +168,11 @@ case $response in
 		sed $LINENUMBER'c\'"AppDataDownloadUrl=\"!Game Data|data_$VERSIONNAME.zip\"" ./AndroidAppSettings.cfg > ./AndroidAppSettings.cfg.temp1
 		sed $LINENUMBERVERSION'c\'"AppVersionName=\"$VERSIONNAME\"" AndroidAppSettings.cfg.temp1 > AndroidAppSettings.cfg.temp2
 		sed $LINENUMBERAPPNAME'c\'"AppName=\"Rockbot $version_number\"" AndroidAppSettings.cfg.temp2 > AndroidAppSettings.cfg.temp3
+		# Rockbot 1 is net.upperland.rockbot on Google Play (the listing had to be renamed) and keeps its original
+		# net.upperland.rockdroid on the Amazon Appstore (--firetv). Rockbot 2 is net.upperland.rockdroid2 on both.
 		if [ "$version_number" == "1" ]; then
-			sed $LINENUMBERFULLNAME'c\'"AppFullName=net.upperland.rockdroid" AndroidAppSettings.cfg.temp3 > AndroidAppSettings.cfg.temp4
+			if $FIRETV; then APP_PACKAGE="net.upperland.rockdroid"; else APP_PACKAGE="net.upperland.rockbot"; fi
+			sed $LINENUMBERFULLNAME'c\'"AppFullName=$APP_PACKAGE" AndroidAppSettings.cfg.temp3 > AndroidAppSettings.cfg.temp4
 		else
 			sed $LINENUMBERFULLNAME'c\'"AppFullName=net.upperland.rockdroid$version_number" AndroidAppSettings.cfg.temp3 > AndroidAppSettings.cfg.temp4
 		fi

@@ -47,6 +47,7 @@ Notes:
   upload this one to Play, keep the APK for GitHub) and `Rockbot<N>_Android_native-debug-symbols_<version>.zip`
   (Play Console > release > Native debug symbols; Gradle does not embed them in the bundle here).
   `build/packages/android_sign.sh` signs an existing `.apk` or `.aab`.
+  Package names: Rockbot 1 is `net.upperland.rockbot` on Google Play and `net.upperland.rockdroid` in the `--firetv` package; Rockbot 2 is `net.upperland.rockdroid2` in both.
   `--firetv` builds the Amazon Appstore package `Rockbot<N>_FireTV_<version>.apk` (adds the TV launcher entry, no bundle, no symbols;
   Amazon re-signs it). The Google Play package has no TV launcher entry on purpose: it is not a Google TV / Android TV app.
 - **Wii:** builds `boot.dol` (the SDL 1.2 Wii ports) natively. If `WII_SDK` is missing it is installed once
