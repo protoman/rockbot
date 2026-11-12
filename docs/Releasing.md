@@ -25,7 +25,7 @@ All take the game number (`1` or `2`) as the first argument (they ask when it is
 | PSP | `PSP.sh` | `.zip` | pspdev (`.../SDK/PSP`) |
 | PS Vita | `Vita.sh` | `.vpk` | VitaSDK (`.../SDK/Vita/vitasdk`) |
 | Switch | `Switch.sh` | `.zip` (folder for `/switch/rockbot/`) | devkitA64 (`.../SDK/Switch/devkitpro`) |
-| PS3 | `PS3.sh` | `.pkg` + `.zip` | ps3dev (`.../SDK/PS3`) |
+| PS3 | `PS3.sh` | `.pkg` | ps3dev (`.../SDK/PS3`) |
 | Dingux | `Dingux.sh` | `.zip` | OpenDingux gcw0 (`.../SDK/opendingux-gcw0-*`) |
 | PocketGo | `PocketGo.sh` | `.zip` | Buildroot (`.../SDK/PocketGo`) |
 | OpenPandora | `Pandora.sh` | `.pnd` | GCC 16 built by `ports/pandora/build-toolchain.sh` + OpenPandora SDK sysroot (`.../SDK/Pandora`, `.../SDK/OpenPandora`) |

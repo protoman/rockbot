@@ -34,7 +34,7 @@ Not yet verified on real hardware. No `.pkg` has been produced yet.
   locks, RSX command-buffer guard, libio pad reader, TTY `log()`.
 - `ports/ps3/build.sh [1|2] [--no-package] [--pkg]` — CMake cross build, strip, `sprxlinker`,
   `fself`, package folder, grayscale-PNG conversion, optional `.pkg` installer.
-- `build/packages/PS3.sh` — asks which game, builds, writes the `.pkg` and a zip.
+- `build/packages/PS3.sh` — asks which game, builds, writes the `.pkg` (no zip).
 - `ports/ps3/padtest/` — tiny SDL app that shows 16 boxes lit by the raw pad data and
   logs every pad report to the TTY. Use it to debug input problems.
 - `cmake/toolchain-ps3.cmake` — PPU toolchain, `-fno-exceptions -fno-rtti`,
