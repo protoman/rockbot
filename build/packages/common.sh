@@ -106,3 +106,18 @@ android_keystore_password() {
     export ANDROID_KEYSTORE_PASS
     return 0
 }
+
+# Signs an Android App Bundle (.aab) with jarsigner (bundles use JAR signing, not apksigner) and verifies it.
+# Usage: sign_aab file.aab keystore    (password in ANDROID_KEYSTORE_PASS; key alias ANDROID_KEY_ALIAS or the keystore's only key)
+sign_aab() {
+    local aab="$1" ks="$2" alias="${ANDROID_KEY_ALIAS:-}"
+    if [ -z "$alias" ]; then
+        alias="$(keytool -list -keystore "$ks" -storepass:env ANDROID_KEYSTORE_PASS 2>/dev/null | sed -n 's/^\([^,]*\), .*\(PrivateKeyEntry\|trustedCertEntry\).*/\1/p' | head -1)"
+        [ -n "$alias" ] || { echo "Could not find the key alias in $ks (set ANDROID_KEY_ALIAS)" >&2; return 1; }
+    fi
+    # an AAB must not carry a signature of an earlier run
+    zip -q -d "$aab" 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/*.EC' 2>/dev/null || true
+    jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore "$ks" -storepass:env ANDROID_KEYSTORE_PASS "$aab" "$alias" > /dev/null || return 1
+    jarsigner -verify "$aab" | grep -q "jar verified" || { echo "ERROR: $aab did not verify after signing" >&2; return 1; }
+    echo "Signed bundle: $aab (key alias $alias)"
+}

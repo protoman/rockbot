@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Signs (or re-signs) release APKs with the release keystore and verifies the result.
-# Usage: ./android_sign.sh Rockbot1_Android_2.23.000.apk [more.apk ...]
+# Signs (or re-signs) release APKs and Google Play bundles (.aab, with jarsigner) with the release keystore and verifies the result.
+# Usage: ./android_sign.sh Rockbot1_Android_2.23.000.apk [more.apk|more.aab ...]
 # The keystore is $ANDROID_KEYSTORE (default ~/.android/my-release-key.keystore); the password comes from
 # $ANDROID_KEYSTORE_PASS, KWallet (apk-keystore in the folder Rockbot, see common.sh) or is asked on the terminal. Existing signatures are removed first and the APK is
 # zip-aligned, so it can be used on an APK that was left unsigned by a non-interactive build.
@@ -30,6 +30,9 @@ if ! android_keystore_password; then
     export ANDROID_KEYSTORE_PASS
 fi
 for apk in "$@"; do
+    case "$apk" in
+        *.aab) sign_aab "$apk" "$KEYSTORE"; continue ;;
+    esac
     tmp="$(mktemp -d)"
     cp "$apk" "$tmp/in.apk"
     zip -q -d "$tmp/in.apk" 'META-INF/*' 2>/dev/null || true

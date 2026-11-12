@@ -4,22 +4,25 @@
 #set -e
 
 # Native Android build (commandergenius / NDK / Gradle on this machine, no Docker).
-# Usage: ./android_build.sh [1|2] [--no-sign]     (asks which game if omitted)
+# Usage: ./android_build.sh [1|2] [--no-sign] [--no-aab]     (asks which game if omitted)
 # Signing: the release APK is signed with ~/.android/my-release-key.keystore when
 # ANDROID_KEYSTORE_PASS is set (or when run from a terminal, which prompts for the password);
 # with --no-sign the aligned APK is left unsigned. Without a password and without a terminal the build fails
 # (an unsigned APK is refused by Google Play); android_sign.sh signs an APK afterwards.
-# Output: build/packages/Rockbot<N>_Android_<version>.apk
+# Output: build/packages/Rockbot<N>_Android_<version>.apk and the Google Play bundle Rockbot<N>_Android_<version>.aab
+# (signed with the same keystore by jarsigner; --no-aab skips the bundle), plus the native debug symbols zip.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/common.sh"
 
 NO_SIGN=false
+BUILD_AAB=true
 game=""
 for arg in "$@"; do
     case "$arg" in
         1|2) game="$arg" ;;
         --no-sign) NO_SIGN=true ;;
-        *) echo "Usage: $0 [1|2] [--no-sign]" >&2; exit 1 ;;
+        --no-aab) BUILD_AAB=false ;;
+        *) echo "Usage: $0 [1|2] [--no-sign] [--no-aab]" >&2; exit 1 ;;
     esac
 done
 choose_game "$game" || exit 1
@@ -201,6 +204,26 @@ case $response in
 		fi
 		# copy mappings.txt so we can use for later debugging
 		cp ./project/app/build/outputs/mapping/release/mapping.txt "$ROCKDROIDDIR/Rockbot${version_number}_mappings_$VERSIONNAME.txt"
+		# Google Play bundle (.aab): same native libraries and assets, built by Gradle from the project the APK came from.
+		# The releaseWithDebugInfo variant also embeds the native debug symbols in the bundle, so Play needs no separate upload.
+		if $BUILD_AAB; then
+			AAB_NAME="Rockbot${version_number}_Android_$VERSIONNAME.aab"
+			( cd "$PELYA_ANDROID_SDK/project" && ./gradlew bundleReleaseWithDebugInfo ) || { echo "ERROR: the bundle build failed" >&2; exit 1; }
+			AAB_BUILT="$PELYA_ANDROID_SDK/project/app/build/outputs/bundle/releaseWithDebugInfo/app-releaseWithDebugInfo.aab"
+			[ -s "$AAB_BUILT" ] || { echo "ERROR: $AAB_BUILT was not produced" >&2; exit 1; }
+			( cd "$PELYA_ANDROID_SDK/project" && ../copyAssets.sh pack-binaries-bundle "app/build/outputs/bundle/releaseWithDebugInfo/app-releaseWithDebugInfo.aab" )
+			rm -f "$ROCKDROIDDIR/$AAB_NAME"
+			cp "$AAB_BUILT" "$ROCKDROIDDIR/$AAB_NAME"
+			if $NO_SIGN || [ ! -f "$KEYSTORE" ]; then
+				echo "Leaving the bundle unsigned (--no-sign or no keystore); sign it with ./android_sign.sh $AAB_NAME"
+			elif [ -n "${ANDROID_KEYSTORE_PASS:-}" ]; then
+				sign_aab "$ROCKDROIDDIR/$AAB_NAME" "$KEYSTORE" || exit 1
+			else
+				echo "ERROR: no keystore password for the bundle (see the APK message above)" >&2
+				exit 1
+			fi
+			echo "Bundle: $ROCKDROIDDIR/$AAB_NAME"
+		fi
 		# native debug symbols for Google Play (Play Console > release > Native debug symbols): the unstripped
 		# libraries of every ABI plus the NDK's libc++_shared.so, in <abi>/<lib>.so folders. Play matches them to
 		# the app by Build ID, so they must come from this very build (the next build overwrites obj/local).
