@@ -289,11 +289,16 @@ void get_filepath(std::string &filepath, int maxpathlen)
     std::vector<std::string> candidates;
 #ifdef PS3
     candidates.push_back(std::string(SYS_APP_HOME) + "/");
-    candidates.push_back("/dev_hdd0/game/ROCKBOT01/USRDIR/");
 #endif
+    // the folder the EBOOT was started from comes before the fixed install paths: both games can be installed at the same
+    // time (ROCKBOT01, ROCKBOT02), and the fixed path of game 1 used to win, so Rockbot 2 opened the data of Rockbot 1
     if (!g_app_path.empty()) {
         candidates.push_back(g_app_path);
     }
+#ifdef PS3
+    candidates.push_back("/dev_hdd0/game/ROCKBOT01/USRDIR/");
+    candidates.push_back("/dev_hdd0/game/ROCKBOT02/USRDIR/");
+#endif
 
     for (size_t i = 0; i < candidates.size(); i++) {
         if (file_exists(candidates.at(i) + "games")) {
