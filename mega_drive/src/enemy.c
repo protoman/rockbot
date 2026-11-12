@@ -2174,11 +2174,11 @@ static u8 enemy_hit(u8 i, Enemy *e, u8 damage, s8 shot_dir, bool charged,
     if (e->hurt_timer) return 1;
 
     // PC classplayer.cpp:747 uses weakness[weapon].damage_multiplier;
-    // 0 = immune to that weapon. The PC then `continue`s, so the shot is
-    // NOT consumed and keeps travelling. Item weapons (9/10) have no
-    // weakness slot and use the buster's entry.
+    // 0 = immune to that weapon. PC 60778769/0c279fdd: the shot is used up
+    // (consume_projectile) and the "reflected" sound plays. Item weapons
+    // (9/10) have no weakness slot and use the buster's entry.
     u8 mul = d->weak[(weapon < 9) ? weapon : 0];
-    if (mul == 0) return 0;
+    if (mul == 0) { sfx_play(SFX_REFLECT); return 1; }
     u8 dmg = damage * mul;
 
     e->hp = (dmg >= e->hp) ? 0 : e->hp - dmg;
