@@ -533,75 +533,65 @@ static void raw_hex_line(const char *a, u64 x, const char *b, u64 y, const char 
     raw_append(line, n);
 }
 
-static void dump_thread_context(const char *label, sys_ppu_thread_t id, bool with_chain)
+// Each debug call runs on its own throw-away thread, and a line is written just BEFORE the call: if the console never returns
+// from one (it hung the support thread the first time), only that probe thread is lost, the log says which call it was, and the
+// support thread (log writer, PS button quit) keeps running.
+static void probe_thread(void *arg)
 {
-    static sys_dbg_ppu_thread_context_t ctx; // about 1.2 KB: not on the helper thread's small stack
-    sys_dbg_ppu_thread_status_t status = PPU_THREAD_STATUS_UNKNOWN;
-    const s32 rs = sysDbgGetPPUThreadStatus(id, &status);
-    raw_hex_line(label, (u64)id, " status (0 idle, 1 runnable, 2 running, 3 sleeping in the kernel, 4 stop, 5 zombie, 7 unknown): ", (u64)status, rs != 0 ? " call result: " : NULL, (u64)(u32)rs);
-    const s32 rc = sysDbgReadPPUThreadContext(id, &ctx);
-    if (rc != 0) {
-        raw_hex_line("THREAD:   registers not readable, result ", (u64)(u32)rc, NULL, 0, NULL, 0);
-        return;
-    }
-    raw_hex_line("THREAD:   pc ", ctx.pc, " lr ", ctx.lr, " sp ", ctx.gpr[1]);
-    if (with_chain == false) {
-        return;
-    }
-    const u64 lo = g_main_stack_lo;
-    const u64 hi = g_main_stack_hi;
-    u64 sp = ctx.gpr[1];
-    raw_hex_line("THREAD:   stack range ", lo, " - ", hi, " toc r2 ", ctx.gpr[2]);
-    if (sp >= lo && sp <= hi) {
-        raw_hex_line("THREAD:   stack bytes in use ", hi - sp, " of ", hi - lo, NULL, 0);
-    } else {
-        raw_hex_line("THREAD:   the stack pointer is OUTSIDE the stack range: sp ", sp, NULL, 0, NULL, 0);
-        return;
-    }
-    // call chain: word 0 of a frame points to the caller's frame, the return address into the caller is saved at +16 of it
-    for (u32 depth = 0; depth < 28; depth++) {
-        if (sp < lo || sp + 32 > hi) {
-            break;
+    const u64 mode = (u64)(uintptr_t)arg;
+    const sys_ppu_thread_t id = (sys_ppu_thread_t)g_main_thread_id;
+    if (mode == 1) {
+        raw_log_line("THREAD: about to ask for the status of the game thread", 0, "", "");
+        sys_dbg_ppu_thread_status_t status = PPU_THREAD_STATUS_UNKNOWN;
+        const s32 rs = sysDbgGetPPUThreadStatus(id, &status);
+        raw_hex_line("THREAD: game thread status (0 idle, 1 runnable, 2 running, 3 sleeping in the kernel, 4 stop, 5 zombie, 7 unknown) ", (u64)status, " call result ", (u64)(u32)rs, NULL, 0);
+    } else if (mode == 2) {
+        static sys_dbg_ppu_thread_context_t ctx; // about 1.2 KB
+        raw_log_line("THREAD: about to read the registers of the game thread", 0, "", "");
+        const s32 rc = sysDbgReadPPUThreadContext(id, &ctx);
+        if (rc != 0) {
+            raw_hex_line("THREAD: registers not readable, result ", (u64)(u32)rc, NULL, 0, NULL, 0);
+        } else {
+            raw_hex_line("THREAD: game thread pc ", ctx.pc, " lr ", ctx.lr, " sp ", ctx.gpr[1]);
+            const u64 lo = g_main_stack_lo;
+            const u64 hi = g_main_stack_hi;
+            u64 sp = ctx.gpr[1];
+            raw_hex_line("THREAD: stack range ", lo, " - ", hi, " toc r2 ", ctx.gpr[2]);
+            if (sp >= lo && sp <= hi) {
+                raw_hex_line("THREAD: stack bytes in use ", hi - sp, " of ", hi - lo, NULL, 0);
+                // call chain: word 0 of a frame points to the caller's frame, the return address into the caller is saved at +16 of it
+                for (u32 depth = 0; depth < 28; depth++) {
+                    if (sp < lo || sp + 32 > hi) {
+                        break;
+                    }
+                    const u64 back = *(volatile u64 *)(uintptr_t)sp;
+                    if (back <= sp || back + 32 > hi || (back & 7) != 0) {
+                        break;
+                    }
+                    raw_hex_line("THREAD: called from ", *(volatile u64 *)(uintptr_t)(back + 16), " (frame at ", back, NULL, 0);
+                    sp = back;
+                }
+            } else {
+                raw_hex_line("THREAD: the stack pointer is OUTSIDE the stack range: sp ", sp, NULL, 0, NULL, 0);
+            }
         }
-        const u64 back = *(volatile u64 *)(uintptr_t)sp;
-        if (back <= sp || back + 32 > hi || (back & 7) != 0) {
-            break;
-        }
-        const u64 caller_pc = *(volatile u64 *)(uintptr_t)(back + 16);
-        raw_hex_line("THREAD:   called from ", caller_pc, " (frame at ", back, NULL, 0);
-        sp = back;
     }
+    raw_log_line("THREAD: probe finished", mode, "", "");
+    sysThreadExit(0);
 }
 
-static void dump_main_thread_context()
+// started by the support thread after 10 s of silence (twice at most per run)
+static void start_probe_threads()
 {
-    if (g_main_thread_id == 0) {
-        raw_log_line("THREAD: the game thread id is unknown", 0, "", "");
+    static u32 started = 0;
+    if (g_main_thread_id == 0 || started >= 2) {
         return;
     }
-    raw_log_line("THREAD: where the game thread is", 0, "", "");
-    dump_thread_context("THREAD: game thread id ", (sys_ppu_thread_t)g_main_thread_id, true);
-    static sys_ppu_thread_t ids[24];
-    u64 num = 24;
-    u64 all = 0;
-    const s32 r = sysDbgGetPPUThreadIds(ids, &num, &all);
-    if (r != 0) {
-        raw_hex_line("THREAD: thread list not available, result ", (u64)(u32)r, NULL, 0, NULL, 0);
-        return;
-    }
-    raw_hex_line("THREAD: threads in the process ", all, NULL, 0, NULL, 0);
-    for (u64 i = 0; i < num && i < 24; i++) {
-        if ((u64)ids[i] == g_main_thread_id) {
-            continue;
-        }
-        char name[64];
-        for (u32 k = 0; k < sizeof(name); k++) {
-            name[k] = 0;
-        }
-        sysDbgGetPPUThreadName(ids[i], name);
-        raw_log_line("THREAD: other thread named ", 0, " ", name);
-        dump_thread_context("THREAD:   id ", ids[i], false);
-    }
+    started++;
+    static sys_ppu_thread_t probe_ids[4];
+    raw_log_line("THREAD: starting the probes (status, registers), round ", started, "", "");
+    sysThreadCreate(&probe_ids[(started - 1) * 2], probe_thread, (void *)(uintptr_t)1, 900, 0x10000, 0, (char *)"rb_probe_status");
+    sysThreadCreate(&probe_ids[(started - 1) * 2 + 1], probe_thread, (void *)(uintptr_t)2, 900, 0x10000, 0, (char *)"rb_probe_regs");
 }
 
 static void rb_terminate_handler()
@@ -671,7 +661,9 @@ static void support_thread(void *arg)
             }
             if (stale == 30 || stale == 200) {
                 dump_why_and_trail("STUCK: the last steps of the game thread, oldest first:");
-                dump_main_thread_context();
+            }
+            if (stale == 100) {
+                start_probe_threads();
             }
         }
     }
