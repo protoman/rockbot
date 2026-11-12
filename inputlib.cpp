@@ -250,8 +250,10 @@ void inputLib::read_ps3_pad()
 #endif
 }
 
-#ifdef ANDROID
-// Fire TV / Android TV remote: the D-pad, Select (jump), Menu (start) and Back (quit) arrive as ordinary keys (see
+#if defined(ANDROID) && defined(FIRETV)
+// Fire TV package only (android_build.sh --firetv defines FIRETV; Amazon's tests forbid giving media keys another function in the
+// other builds, where a Bluetooth headset's play/pause must not shoot).
+// Fire TV remote: the D-pad, Select (jump), Menu (start) and Back (quit) arrive as ordinary keys (see
 // RedefinedKeys in AndroidAppSettings.cfg). The remote's media keys have no SDL key of their own in Pelya's SDL: play/pause
 // arrives as KP2, rewind as KP1, fast forward as KP3, previous/next as KP5/KP8. They become attack, dash, shield, L and R,
 // so the whole game can be played with the remote alone.
@@ -289,7 +291,9 @@ void inputLib::handle_keyboard_event()
                 //__android_log_print(ANDROID_LOG_INFO, "###ROCKBOT###", "### USING USER-CONFIG ###");
                 key_config_tmp = SharedData::get_instance()->game_config.keys_codes;
             }
+#ifdef FIRETV
             key_sym = android_remote_key(key_sym, key_config_tmp);
+#endif
 #endif
         }
         if (event.type == SDL_KEYDOWN) {

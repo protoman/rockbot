@@ -177,6 +177,10 @@ case $response in
 		# keep the native libs compressed in the APK (the commandergenius default stores them uncompressed: ~170 MB instead of ~60 MB)
 		grep -q '^ExtractNativeLibs=' AndroidAppSettings.cfg.new || echo 'ExtractNativeLibs=y' >> AndroidAppSettings.cfg.new
 		sed -i 's/^ExtractNativeLibs=.*/ExtractNativeLibs=y/' AndroidAppSettings.cfg.new
+		# Fire TV package: -DFIRETV turns on the remote's media-key mapping (inputlib.cpp). inputlib.cpp is touched so the
+		# next build of the other kind compiles it again with the right flags.
+		$FIRETV && sed -i "s/^AppCppflags='-DANDROID /AppCppflags='-DANDROID -DFIRETV /" AndroidAppSettings.cfg.new
+		touch "$SCRIPT_DIR/../../inputlib.cpp"
 
 
         cd $PELYA_ANDROID_SDK
