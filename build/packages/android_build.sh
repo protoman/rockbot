@@ -7,7 +7,8 @@
 # Usage: ./android_build.sh [1|2] [--no-sign]     (asks which game if omitted)
 # Signing: the release APK is signed with ~/.android/my-release-key.keystore when
 # ANDROID_KEYSTORE_PASS is set (or when run from a terminal, which prompts for the password);
-# otherwise, or with --no-sign, the aligned APK is left unsigned.
+# with --no-sign the aligned APK is left unsigned. Without a password and without a terminal the build fails
+# (an unsigned APK is refused by Google Play); android_sign.sh signs an APK afterwards.
 # Output: build/packages/Rockbot<N>_Android_<version>.apk
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/common.sh"
@@ -186,7 +187,12 @@ case $response in
 		elif [ -t 0 ]; then
 			apksigner sign --ks "$KEYSTORE" --v1-signing-enabled true --v2-signing-enabled true "$ROCKDROIDDIR/$APK_NAME"
 		else
-			echo "No ANDROID_KEYSTORE_PASS and no terminal to ask the keystore password: APK left unsigned"
+			echo "ERROR: no ANDROID_KEYSTORE_PASS and no terminal to ask the keystore password: the APK would be left unsigned" >&2
+			echo "       (Google Play and Android refuse it). Set ANDROID_KEYSTORE_PASS, or sign it afterwards with ./android_sign.sh $APK_NAME, or use --no-sign." >&2
+			exit 1
+		fi
+		if ! $NO_SIGN && [ -f "$KEYSTORE" ]; then
+			apksigner verify --print-certs "$ROCKDROIDDIR/$APK_NAME" > /dev/null || { echo "ERROR: $APK_NAME has an invalid signature" >&2; exit 1; }
 		fi
 		if [ ! -s "$ROCKDROIDDIR/$APK_NAME" ]; then
 			echo "ERROR: the Android build did not produce $APK_NAME (see the compiler errors above)" >&2
