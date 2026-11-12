@@ -233,11 +233,15 @@ namespace ps3_platform {
 // operation) used to leave the console frozen with the PS button dead. This second callback (slot 1; SDL has its own)
 // only records the request; update() quits the process when the game keeps running 3 seconds after it.
 static volatile bool g_exit_requested = false;
+static void raw_log_line(const char *a, u32 number, const char *b, const char *c);
 
 static void exit_request_callback(u64 status, u64 param, void *usrdata)
 {
     (void)param;
     (void)usrdata;
+    // every event is logged (a handful per PS button press: menu open/close, drawing begin/end, exit): when the PS button
+    // does not close a frozen game, the log shows whether the console sent anything at all
+    raw_log_line("sysutil event received, status (decimal; exit game = 257, menu open = 305, menu close = 306): ", (u32)status, "", "");
     if (status == SYSUTIL_EXIT_GAME) {
         g_exit_requested = true;
     }
@@ -491,6 +495,28 @@ static void rb_new_handler()
     sysProcessExit(1);
 }
 
+// An exit that does not depend on the console's PS button handling: while the game thread is frozen, L1 + R1 + SELECT + START held
+// for 2 seconds close the game. Only the helper thread reads the pad then (the game thread is not polling), and libio reports
+// a pad only when its state changed, so the last state is kept. Uses no libc function (the helper threads must never block).
+static bool escape_combo_held()
+{
+    static bool combo = false;
+    padInfo info;
+    if (ioPadGetInfo(&info) != 0 || info.status[0] == 0) {
+        combo = false;
+        return false;
+    }
+    padData d;
+    u8 *raw = (u8 *)&d;
+    for (u32 i = 0; i < sizeof(d); i++) {
+        raw[i] = 0;
+    }
+    if (ioPadGetData(0, &d) == 0 && d.len > 0) {
+        combo = (d.BTN_L1 && d.BTN_R1 && d.BTN_SELECT && d.BTN_START);
+    }
+    return combo;
+}
+
 static void support_thread(void *arg)
 {
     (void)arg;
@@ -513,6 +539,18 @@ static void support_thread(void *arg)
             stale++;
         }
         g_main_stale_ticks = stale;
+        static u32 combo_ticks = 0;
+        if (stale >= 30 && escape_combo_held() == true) {
+            combo_ticks++;
+            if (combo_ticks >= 20) {
+                raw_log_line("Escape combo (L1+R1+SELECT+START) held while the game thread was silent for ", stale * 100, " ms: quitting. file operation in progress: ", g_file_op[0] != 0 ? g_file_op : "none");
+                raw_log_line("last log line: ", 0, "", g_last_line);
+                dump_why_and_trail("the last steps of the game thread:");
+                sysProcessExit(0);
+            }
+        } else {
+            combo_ticks = 0;
+        }
         if (stale >= 15 && g_exit_requested == true) {
             raw_log_line("PS button pressed while the game thread was silent for ", stale * 100, " ms: quitting. file operation in progress: ", g_file_op[0] != 0 ? g_file_op : "none");
             raw_log_line("last log line: ", 0, "", g_last_line);
@@ -541,6 +579,11 @@ static void watcher_thread(void *arg)
     for (;;) {
         sysUsleep(100000);
         if (g_main_stale_ticks >= 15) {
+            static bool announced = false;
+            if (announced == false) {
+                announced = true;
+                raw_log_line("watcher: the game thread is silent, serving the system callbacks (PS button) from here", 0, "", "");
+            }
             sysUtilCheckCallback(); // delivers the PS button press to exit_request_callback (and to SDL)
         }
     }
