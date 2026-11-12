@@ -114,9 +114,9 @@ cmake --build build/editor_cmake -j"$(nproc)"                        # writes bu
 
 Keys and gamepad buttons can be changed in the options menu.
 
-### Fire TV / Android TV remote
+### Fire TV remote
 
-The Android build appears in the Fire TV and Android TV launcher and can be played with the remote alone (a gamepad works too, as on any Android device):
+The Fire TV package (`build/packages/Android.sh --firetv`, for the Amazon Appstore) appears in the Fire TV launcher and can be played with the remote alone (a gamepad works too, as on any Android device). The Google Play package has no TV launcher entry, so Google TV / Android TV is not supported:
 
 | Remote button | Action |
 |---|---|

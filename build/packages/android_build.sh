@@ -12,20 +12,26 @@
 # (an unsigned APK is refused by Google Play); android_sign.sh signs an APK afterwards.
 # Output: build/packages/Rockbot<N>_Android_<version>.apk and the Google Play bundle Rockbot<N>_Android_<version>.aab
 # (signed with the same keystore by jarsigner; --no-aab skips the bundle), plus the native debug symbols zip.
+# --firetv builds the Fire TV (Amazon Appstore) package instead: the same game with the LEANBACK_LAUNCHER entry
+# (ports/android/overlay-firetv/), output Rockbot<N>_FireTV_<version>.apk; no bundle, no symbols zip.
+# The default (Google Play) build has no TV launcher entry, so it is not a Google TV / Android TV app.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/common.sh"
 
 NO_SIGN=false
 BUILD_AAB=true
+FIRETV=false
 game=""
 for arg in "$@"; do
     case "$arg" in
         1|2) game="$arg" ;;
         --no-sign) NO_SIGN=true ;;
         --no-aab) BUILD_AAB=false ;;
-        *) echo "Usage: $0 [1|2] [--no-sign] [--no-aab]" >&2; exit 1 ;;
+        --firetv) FIRETV=true; BUILD_AAB=false ;;
+        *) echo "Usage: $0 [1|2] [--no-sign] [--no-aab] [--firetv]" >&2; exit 1 ;;
     esac
 done
+if $FIRETV; then PACKAGE_KIND="FireTV"; else PACKAGE_KIND="Android"; fi
 choose_game "$game" || exit 1
 
 GAME_NAME="Rockbot$version_number"
@@ -61,13 +67,24 @@ fi
 export PELYA_ANDROID_SDK="$ANDROID_BASE/commandergenius"
 
 # Patches for the commandergenius tree that are newer than the Docker image / the pinned commit
-# (ports/android/overlay/0003-*.patch and up: mikmod types, Fire TV launcher entry). Applied once; a patch that is already there is skipped.
+# (ports/android/overlay/0003-*.patch and up: mikmod types). Applied once; a patch that is already there is skipped.
 for overlay_patch in "$SCRIPT_DIR/../../ports/android/overlay/"000[3-9]-*.patch; do
     [ -f "$overlay_patch" ] || continue
     if git -C "$PELYA_ANDROID_SDK" apply --check "$overlay_patch" 2>/dev/null; then
         git -C "$PELYA_ANDROID_SDK" apply "$overlay_patch" && echo "Applied $(basename "$overlay_patch") to $PELYA_ANDROID_SDK"
     fi
 done
+# Fire TV only: the TV launcher entry. It is applied for a --firetv build and taken out again when the script ends, and a
+# leftover from an interrupted Fire TV build is removed before a normal build, so the Google Play package never has it.
+FIRETV_PATCH="$SCRIPT_DIR/../../ports/android/overlay-firetv/0001-leanback-launcher.patch"
+if git -C "$PELYA_ANDROID_SDK" apply -R --check "$FIRETV_PATCH" 2>/dev/null; then
+    git -C "$PELYA_ANDROID_SDK" apply -R "$FIRETV_PATCH" && echo "Removed the Fire TV launcher entry left over in $PELYA_ANDROID_SDK"
+fi
+if $FIRETV; then
+    git -C "$PELYA_ANDROID_SDK" apply "$FIRETV_PATCH" || { echo "ERROR: the Fire TV patch does not apply to $PELYA_ANDROID_SDK" >&2; exit 1; }
+    trap 'git -C "$PELYA_ANDROID_SDK" apply -R "$FIRETV_PATCH" 2>/dev/null' EXIT
+    echo "Fire TV build: LEANBACK_LAUNCHER entry added to the manifest template"
+fi
 export ANDROID_HOME="$ANDROID_BASE/SDK"
 export ANDROID_NDK_HOME="$ANDROID_BASE/android-ndk-r29"
 # add NDK to path
@@ -176,7 +193,7 @@ case $response in
 
 		# build release
 		./build.sh rockbot release
-		APK_NAME="Rockbot${version_number}_Android_$VERSIONNAME.apk"
+		APK_NAME="Rockbot${version_number}_${PACKAGE_KIND}_$VERSIONNAME.apk"
 		rm -f "$ROCKDROIDDIR/$APK_NAME"
 		cp ./project/app/build/outputs/apk/release/app-release-unsigned.apk "$ROCKDROIDDIR/TEMP_$APK_NAME"
 		# remove as assinaturas do Android (caso haja alguma, por engano)
@@ -206,7 +223,7 @@ case $response in
 			exit 1
 		fi
 		# copy mappings.txt so we can use for later debugging
-		cp ./project/app/build/outputs/mapping/release/mapping.txt "$ROCKDROIDDIR/Rockbot${version_number}_mappings_$VERSIONNAME.txt"
+		cp ./project/app/build/outputs/mapping/release/mapping.txt "$ROCKDROIDDIR/Rockbot${version_number}_mappings_$($FIRETV && echo FireTV_)$VERSIONNAME.txt"
 		# Google Play bundle (.aab): same native libraries and assets, built by Gradle from the project the APK came from.
 		# The releaseWithDebugInfo variant also embeds the native debug symbols in the bundle, so Play needs no separate upload.
 		if $BUILD_AAB; then
@@ -230,6 +247,10 @@ case $response in
 		# native debug symbols for Google Play (Play Console > release > Native debug symbols): the unstripped
 		# libraries of every ABI plus the NDK's libc++_shared.so, in <abi>/<lib>.so folders. Play matches them to
 		# the app by Build ID, so they must come from this very build (the next build overwrites obj/local).
+		if $FIRETV; then   # Amazon takes no symbols zip
+			echo "Package: $ROCKDROIDDIR/$APK_NAME"
+			exit 0
+		fi
 		SYMBOLS_ZIP="$ROCKDROIDDIR/Rockbot${version_number}_Android_native-debug-symbols_$VERSIONNAME.zip"
 		SYMBOLS_DIR="$(mktemp -d)"
 		NDK_LIBS="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib"
