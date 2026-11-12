@@ -226,6 +226,14 @@ extern "C" int __libc_lock_close_recursive(__libc_lock_t *lock)
 }
 #endif
 
+#ifdef PS3
+// Priority and stack of the main thread. Without this the executable has no .sys_proc_param section: a program started by
+// ps3load gets the stack the loader asks for (1 MB), but one started from the XMB (the installed package) gets the console's
+// default, which the log shows to be 64 KB ("process: main thread stack 65536 bytes"). The game froze right after it built the
+// stage object on the stack (game::initGame), only when started from the package. Same values as the PSL1GHT samples.
+SYS_PROCESS_PARAM(1001, 0x100000)
+#endif
+
 namespace ps3_platform {
 
 #ifdef PS3
