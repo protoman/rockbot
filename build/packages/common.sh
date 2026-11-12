@@ -91,3 +91,18 @@ choose_game() {
     sync_version_header || return 1
     echo "Building Rockbot $version_number, version $VERSIONNAME"
 }
+
+# Release keystore password for the Android signing scripts, without printing it. Sets and exports
+# ANDROID_KEYSTORE_PASS from, in this order: the variable itself, KWallet (entry "apk-keystore" in the
+# folder "Rockbot" of the default wallet; override with ANDROID_KWALLET_FOLDER / _ENTRY / _WALLET).
+# Returns 1 when none of them has it (the caller then asks on the terminal or gives up).
+android_keystore_password() {
+    [ -n "${ANDROID_KEYSTORE_PASS:-}" ] && return 0
+    command -v kwallet-query > /dev/null 2>&1 || return 1
+    local pass
+    pass="$(kwallet-query -r "${ANDROID_KWALLET_ENTRY:-apk-keystore}" -f "${ANDROID_KWALLET_FOLDER:-Rockbot}" "${ANDROID_KWALLET_WALLET:-kdewallet}" 2>/dev/null)" || return 1
+    case "$pass" in ""|*"does not exist"*|*"not exist"*|*"Failed"*) return 1 ;; esac
+    ANDROID_KEYSTORE_PASS="$pass"
+    export ANDROID_KEYSTORE_PASS
+    return 0
+}

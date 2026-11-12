@@ -2,7 +2,7 @@
 # Signs (or re-signs) release APKs with the release keystore and verifies the result.
 # Usage: ./android_sign.sh Rockbot1_Android_2.23.000.apk [more.apk ...]
 # The keystore is $ANDROID_KEYSTORE (default ~/.android/my-release-key.keystore); the password comes from
-# $ANDROID_KEYSTORE_PASS or is asked on the terminal. Existing signatures are removed first and the APK is
+# $ANDROID_KEYSTORE_PASS, KWallet (apk-keystore in the folder Rockbot, see common.sh) or is asked on the terminal. Existing signatures are removed first and the APK is
 # zip-aligned, so it can be used on an APK that was left unsigned by a non-interactive build.
 set -euo pipefail
 [ $# -gt 0 ] || { sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
@@ -24,7 +24,8 @@ fi
 for tool in apksigner zipalign zip java; do
     command -v "$tool" > /dev/null || { echo "Missing tool: $tool" >&2; exit 1; }
 done
-if [ -z "${ANDROID_KEYSTORE_PASS:-}" ]; then
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+if ! android_keystore_password; then
     read -r -s -p "Keystore password: " ANDROID_KEYSTORE_PASS; echo
     export ANDROID_KEYSTORE_PASS
 fi

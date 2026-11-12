@@ -180,6 +180,7 @@ case $response in
 		rm -f "$ROCKDROIDDIR/TEMP_$APK_NAME"
 		# assina o APK (v1 + v2)
 		KEYSTORE="${ANDROID_KEYSTORE:-$HOME/.android/my-release-key.keystore}"
+		$NO_SIGN || android_keystore_password || true   # KWallet when the variable is not set (common.sh)
 		if $NO_SIGN || [ ! -f "$KEYSTORE" ]; then
 			echo "Leaving the APK unsigned (--no-sign or no keystore at $KEYSTORE)"
 		elif [ -n "${ANDROID_KEYSTORE_PASS:-}" ]; then
@@ -200,6 +201,29 @@ case $response in
 		fi
 		# copy mappings.txt so we can use for later debugging
 		cp ./project/app/build/outputs/mapping/release/mapping.txt "$ROCKDROIDDIR/Rockbot${version_number}_mappings_$VERSIONNAME.txt"
+		# native debug symbols for Google Play (Play Console > release > Native debug symbols): the unstripped
+		# libraries of every ABI plus the NDK's libc++_shared.so, in <abi>/<lib>.so folders. Play matches them to
+		# the app by Build ID, so they must come from this very build (the next build overwrites obj/local).
+		SYMBOLS_ZIP="$ROCKDROIDDIR/Rockbot${version_number}_Android_native-debug-symbols_$VERSIONNAME.zip"
+		SYMBOLS_DIR="$(mktemp -d)"
+		NDK_LIBS="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib"
+		for pair in arm64-v8a:aarch64-linux-android armeabi-v7a:arm-linux-androideabi x86:i686-linux-android x86_64:x86_64-linux-android; do
+			abi="${pair%%:*}"
+			mkdir -p "$SYMBOLS_DIR/$abi"
+			cp "$PELYA_ANDROID_SDK"/project/obj/local/$abi/*.so "$SYMBOLS_DIR/$abi/"
+			cp "$NDK_LIBS/${pair##*:}/libc++_shared.so" "$SYMBOLS_DIR/$abi/" 2>/dev/null || echo "Warning: libc++_shared.so of $abi not found in the NDK"
+		done
+		# the engine library must be the one inside the APK
+		apk_id="$(unzip -p "$ROCKDROIDDIR/$APK_NAME" lib/arm64-v8a/libapplication.so | file -b - | grep -o 'BuildID\[sha1\]=[0-9a-f]*')"
+		sym_id="$(file -b "$SYMBOLS_DIR/arm64-v8a/libapplication.so" | grep -o 'BuildID\[sha1\]=[0-9a-f]*')"
+		if [ -n "$apk_id" ] && [ "$apk_id" = "$sym_id" ]; then
+			rm -f "$SYMBOLS_ZIP"
+			(cd "$SYMBOLS_DIR" && zip -qr -9 "$SYMBOLS_ZIP" .)
+			echo "Symbols: $SYMBOLS_ZIP"
+		else
+			echo "Warning: the symbols do not match the APK (APK $apk_id, symbols $sym_id): no symbols zip written" >&2
+		fi
+		rm -rf "$SYMBOLS_DIR"
 		echo "Package: $ROCKDROIDDIR/$APK_NAME"
 		;;
 	*)

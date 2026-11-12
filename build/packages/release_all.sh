@@ -131,7 +131,7 @@ echo
 # The builds run without a terminal, so the keystore password is asked once here (or taken from
 # ANDROID_KEYSTORE_PASS); without it the Android build fails instead of leaving the APK unsigned.
 for t in "${SELECTED[@]}"; do
-    if [ "${t%%|*}" = android ] && [ "$DRY" != 1 ] && [ -z "${ANDROID_KEYSTORE_PASS:-}" ] && [ -t 0 ]; then
+    if [ "${t%%|*}" = android ] && [ "$DRY" != 1 ] && ! android_keystore_password && [ -t 0 ]; then
         read -r -s -p "Android keystore password (empty = unsigned APK, the build will fail): " ANDROID_KEYSTORE_PASS; echo
         export ANDROID_KEYSTORE_PASS
     fi
