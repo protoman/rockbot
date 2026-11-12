@@ -395,10 +395,9 @@ void shot_update(void)
             s->y += s->dy;
             // PC TRAJECTORY_ZIGZAG (SONAR WAVE): linear until a wall, then reverse
             // X only (no vertical component). Each reversal is inc_zigzag_status():
-            // status++ and the wave ends once status > projectile hp. A wave fired
-            // to the right also counts its return to the fire point.
+            // status++ and the wave ends once status > projectile hp. Walls only
+            // (PC f981752e: no turn-around at the fire point).
             bool hit = shot_solid((s->dx > 0) ? s->x + s->w : s->x, s->y + s->h / 2);
-            if (s->dir0 != s->dir && s->dir < 0 && s->x <= s->x0) hit = TRUE;
             if (hit) {
                 if (++s->status > SONAR_BOUNCES) { shot_kill(s); continue; }
                 s->dx = -s->dx;

@@ -1324,7 +1324,7 @@ void player_update(u16 pad)
             // adjust (frameSize.width+3 | -3, frameSize.height-8).
             fx_dust(player.x + ((player.facing < 0) ? 29 + 3 : -3),
                     player.y + 29 - 8, player.facing);
-        } else if (player_can_air_dash() && !air_dash_used) {
+        } else if (player_can_air_dash() && !air_dash_used && player.y >= 0) {   // PC 02ed904f: not in the sky
             // PC air dash (character.cpp:1668): the SAME ANIM_TYPE_SLIDE state,
             // gravity off, up to 5 tiles, once per airtime (_can_execute_airdash).
             air_dash_used = TRUE;
@@ -1411,8 +1411,9 @@ void player_update(u16 pad)
         player.on_ground = FALSE;
         coyote_timer = 0;
         jump_timer = 0;
-    } else if (jump_timer > 0 && !player.on_ground &&
+    } else if (jump_timer > 0 && !player.on_ground && player.y >= 0 &&
                player_can_double_jump() && !air_jump_used && !air_dash_used) {
+        // PC 02ed904f: no double jump above the top of the screen (sky).
         // PC can_double_jump (P2 CANDY): one extra jump while airborne.
         sfx_play(SFX_JUMP);
         player.vy = -JUMP_VEL;
