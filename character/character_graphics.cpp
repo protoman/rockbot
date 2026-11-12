@@ -487,8 +487,10 @@ void character::add_graphic()
 
     it = graphLib.character_graphics_list.find(name);
     if (it == graphLib.character_graphics_list.end()) { // there is no graphic with this key yet, add it
-        std::pair<std::string, st_char_sprite_data> temp_data(temp_name, st_char_sprite_data());
-        graphLib.character_graphics_list.insert(temp_data);
+        // The entry is built inside the map node (heap). A st_char_sprite_data is tens of KB (all the animation frames), and a
+        // temporary plus the pair holding a copy of it made this function reserve 188 KB of stack: on the PS3 a program started
+        // from the XMB has a 64 KB stack, so the game stopped right here (silent freeze after "initGame: stage assigned").
+        graphLib.character_graphics_list[temp_name];
         graphLib.character_graphics_generation++;
     }
 }
