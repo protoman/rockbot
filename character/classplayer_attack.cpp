@@ -356,9 +356,15 @@ void classPlayer::damage_ground_npcs()
 // a player shot overlapping an enemy: shield/reflect, immunity, circle weapon, damage
 void classPlayer::projectile_hit_npc(projectile &proj, classnpc &npc, st_rectangle npc_hitbox, st_float_size moved, bool ignore_hit_timer)
 {
+    // Thor's Rage (the lightning) is a special case: it is not consumed when it hits an enemy, the strike goes on
+    // (it ends by itself when it leaves the screen)
+    const bool keeps_going = (proj.get_trajectory() == TRAJECTORY_LIGHTING);
+
     // shielded NPC: reflects/finishes shot
     if (npc.is_intangible() == true) {
-        proj.consume_projectile();
+        if (keeps_going == false) {
+            proj.consume_projectile();
+        }
         return;
     } else if (npc.is_shielded(proj.get_direction()) == true && proj.get_trajectory() != TRAJECTORY_BOMB && proj.get_trajectory() != TRAJECTORY_LIGHTING && proj.get_trajectory() != TRAJECTORY_SLASH && proj.get_vanishes_on_hit() == true) {
         if (proj.get_trajectory() == TRAJECTORY_CHAIN) {
@@ -394,7 +400,9 @@ void classPlayer::projectile_hit_npc(projectile &proj, classnpc &npc, st_rectang
         if (proj.get_trajectory() == TRAJECTORY_CHAIN) {
             npc.consume_projectile();
         }
-        proj.consume_projectile();
+        if (keeps_going == false) {
+            proj.consume_projectile();
+        }
         return; // was "return", which skipped every other projectile (and the queued ones)
     }
 
@@ -403,13 +411,15 @@ void classPlayer::projectile_hit_npc(projectile &proj, classnpc &npc, st_rectang
 
         if (multiplier <= 0) { // immune to this weapon: the shot is used up instead of flying through the enemy
             soundManager.play_sfx(SFX_SHOT_REFLECTED); // the "no effect" sound (same as a reflected shot)
-            proj.consume_projectile();
+            if (keeps_going == false) {
+                proj.consume_projectile();
+            }
             return;
         }
         npc.damage(proj.get_damage() * multiplier, ignore_hit_timer);
     }
     if (proj.get_damage() > 0) {
-        if (proj.get_vanishes_on_hit() == true) {
+        if (proj.get_vanishes_on_hit() == true && keeps_going == false) {
             proj.consume_projectile();
         }
         soundManager.play_sfx(SFX_NPC_HIT);
