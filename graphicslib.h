@@ -186,6 +186,9 @@ public:
     void copyArea(struct st_rectangle rect, struct st_position, struct graphicsLib_gSurface*, struct graphicsLib_gSurface*);
     void copyArea(struct st_position, struct graphicsLib_gSurface*, struct graphicsLib_gSurface*); // overload, use the whole width and height of given image
     void copyAreaWithAdjust(struct st_position, struct graphicsLib_gSurface*, struct graphicsLib_gSurface*); // overload, use the whole width and height of given image
+    // Whole image with a colour key and a constant alpha (0..255) over a 16-bit surface, in integer code (graphic/fast_blend.h).
+    // Only the PS3 build does it; false = not handled (other platforms, other pixel formats): use copyAreaWithAdjust then.
+    bool blit_alpha_colorkey_fast(struct graphicsLib_gSurface *src, struct st_position pos, struct graphicsLib_gSurface *dst, int alpha);
     void copyAreaWithAdjustAndAnimFrame(struct st_position, struct graphicsLib_gSurface*, struct graphicsLib_gSurface*, int frame); // overload, use the whole width and height of given image
     void surfaceFromFile(const std::string&, graphicsLib_gSurface *);
     void showSurface(struct graphicsLib_gSurface*);

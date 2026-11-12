@@ -1,0 +1,71 @@
+#ifndef FAST_BLEND_H
+#define FAST_BLEND_H
+
+// Alpha blend of 16-bit pixels (RGB565 / RGB555 layouts) with a colour key, for software blits.
+//
+// SDL 1.2's generic path for "colour key + surface alpha" unpacks every channel of every pixel, divides and packs again; on the PS3's
+// PPU that made a full-screen translucent foreground cost a good part of a frame. The three channels are blended at once here:
+// the pixel is spread to a 32-bit word with a gap between the fields (green moved to the upper half), so that one multiplication
+// per source and per destination handles all of them, then it is folded back. Alpha has 5 bits (0..32), the result is floored
+// like (s*a + d*(32-a)) >> 5 done per channel. Pure integer code, no SDL types: it can be tested on any machine.
+
+#include <stdint.h>
+
+namespace fast_blend {
+
+// Mask of the spread layout for a 16-bit pixel format, 0 when the format is not RGB565/RGB555 (red and blue on the sides, green in the
+// middle), in which case the caller must use another path.
+inline uint32_t spread_mask(uint32_t rmask, uint32_t gmask, uint32_t bmask)
+{
+    const uint32_t rb = rmask | bmask;
+    if ((gmask == 0x07E0 && rb == 0xF81F) || (gmask == 0x03E0 && rb == 0x7C1F)) {
+        return (gmask << 16) | rb;
+    }
+    return 0;
+}
+
+// one pixel: a5 in 1..31 (0 = nothing to draw, 32 = plain copy are the caller's business)
+inline uint16_t blend_pixel(uint16_t src, uint16_t dst, uint32_t mask, uint32_t a5)
+{
+    const uint32_t s = ((uint32_t)src | ((uint32_t)src << 16)) & mask;
+    const uint32_t d = ((uint32_t)dst | ((uint32_t)dst << 16)) & mask;
+    const uint32_t r = ((s * a5 + d * (32 - a5)) >> 5) & mask;
+    return (uint16_t)(r | (r >> 16));
+}
+
+// a row of 'count' pixels; pixels equal to 'key' are skipped when 'use_key' is true
+inline void blend_row(uint16_t *dst, const uint16_t *src, int count, uint32_t mask, uint32_t a5, bool use_key, uint16_t key)
+{
+    if (use_key) {
+        for (int x = 0; x < count; x++) {
+            const uint16_t sp = src[x];
+            if (sp != key) {
+                dst[x] = blend_pixel(sp, dst[x], mask, a5);
+            }
+        }
+    } else {
+        for (int x = 0; x < count; x++) {
+            dst[x] = blend_pixel(src[x], dst[x], mask, a5);
+        }
+    }
+}
+
+// a row of plain copies with a colour key (alpha 100 %)
+inline void copy_row_keyed(uint16_t *dst, const uint16_t *src, int count, bool use_key, uint16_t key)
+{
+    if (use_key) {
+        for (int x = 0; x < count; x++) {
+            if (src[x] != key) {
+                dst[x] = src[x];
+            }
+        }
+    } else {
+        for (int x = 0; x < count; x++) {
+            dst[x] = src[x];
+        }
+    }
+}
+
+} // namespace fast_blend
+
+#endif

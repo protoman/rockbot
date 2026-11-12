@@ -36,6 +36,7 @@ extern soundLib soundManager;
 
 
 #include "graphicslib.h"
+#include "graphic/fast_blend.h"
 #ifdef PS3
 #include "ports/ps3/ps3_platform.h"
 #endif
@@ -651,6 +652,62 @@ void graphicsLib::copyAreaWithAdjust(struct st_position pos, struct graphicsLib_
     //pos.y += _screen_adjust.y;
 
     copySDLArea(origin_rectangle, pos, surfaceOrigin->get_surface(), surfaceDestiny->get_surface());
+}
+
+bool graphicsLib::blit_alpha_colorkey_fast(struct graphicsLib_gSurface *src_g, struct st_position pos, struct graphicsLib_gSurface *dst_g, int alpha)
+{
+#ifdef PS3
+    SDL_Surface *src = src_g != NULL ? src_g->get_surface() : NULL;
+    SDL_Surface *dst = dst_g != NULL ? dst_g->get_surface() : NULL;
+    if (src == NULL || dst == NULL || alpha <= 0) {
+        return alpha <= 0 && src != NULL && dst != NULL; // fully transparent: nothing to draw
+    }
+    const SDL_PixelFormat *sf = src->format;
+    const SDL_PixelFormat *df = dst->format;
+    if (sf->BitsPerPixel != 16 || df->BitsPerPixel != 16 || sf->Rmask != df->Rmask || sf->Gmask != df->Gmask || sf->Bmask != df->Bmask) {
+        return false;
+    }
+    const uint32_t mask = fast_blend::spread_mask(df->Rmask, df->Gmask, df->Bmask);
+    if (mask == 0) {
+        return false;
+    }
+
+    // clip to the destination
+    int sx = 0, sy = 0, w = src->w, h = src->h, dx = pos.x, dy = pos.y;
+    if (dx < 0) { sx = -dx; w += dx; dx = 0; }
+    if (dy < 0) { sy = -dy; h += dy; dy = 0; }
+    if (dx + w > dst->w) { w = dst->w - dx; }
+    if (dy + h > dst->h) { h = dst->h - dy; }
+    if (w <= 0 || h <= 0) {
+        return true;
+    }
+
+    Uint32 key32 = 0;
+    const bool use_key = (SDL_GetColorKey(src, &key32) == 0); // this SDL is a 1.3 snapshot: the key is read with SDL_GetColorKey
+    const uint16_t key = (uint16_t)key32;
+    const uint32_t a5 = (uint32_t)(alpha > 255 ? 255 : alpha) >> 3; // 0..31
+    const bool opaque = alpha >= 248;                                // 5-bit alpha cannot say "100 %"
+
+    if (SDL_MUSTLOCK(src)) { SDLL_LockSurface(src); }
+    if (SDL_MUSTLOCK(dst)) { SDLL_LockSurface(dst); }
+    const uint64_t t0 = ps3_platform::timebase();
+    for (int y = 0; y < h; y++) {
+        const uint16_t *s = (const uint16_t *)((const Uint8 *)src->pixels + (size_t)(sy + y) * src->pitch) + sx;
+        uint16_t *d = (uint16_t *)((Uint8 *)dst->pixels + (size_t)(dy + y) * dst->pitch) + dx;
+        if (opaque) {
+            fast_blend::copy_row_keyed(d, s, w, use_key, key);
+        } else if (a5 > 0) {
+            fast_blend::blend_row(d, s, w, mask, a5, use_key, key);
+        }
+    }
+    ps3_platform::perf_note_foreground(ps3_platform::timebase() - t0);
+    if (SDL_MUSTLOCK(dst)) { SDLL_UnlockSurface(dst); }
+    if (SDL_MUSTLOCK(src)) { SDLL_UnlockSurface(src); }
+    return true;
+#else
+    (void)src_g; (void)pos; (void)dst_g; (void)alpha;
+    return false;
+#endif
 }
 
 void graphicsLib::copyAreaWithAdjustAndAnimFrame(struct st_position pos, struct graphicsLib_gSurface* surfaceOrigin, struct graphicsLib_gSurface* surfaceDestiny, int frame)

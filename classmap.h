@@ -257,6 +257,7 @@ private:
     void draw_static_background();
 
     void draw_foreground_layer(int scroll_x, int scroll_y);
+    void draw_foreground_copy(st_position pos, int fg_alpha); // one copy of the foreground (translucent ones: fast blend where available)
 
     void adjust_dynamic_background_position();
 

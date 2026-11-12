@@ -37,6 +37,10 @@ void mark_file_done();
 void trail(const char *what, const char *detail);
 // which part of the screen flip the game thread is in (NULL = not in a flip); printed in the STUCK report
 void flip_phase(const char *phase);
+// PPU time base (79.8 MHz on the PS3): cheap timing of small pieces of drawing
+unsigned long long timebase();
+// time spent in one blend of the translucent foreground layer (time base ticks); the average is written to the log now and then
+void perf_note_foreground(unsigned long long ticks);
 
 // --- Config defaults ---
 void get_default_keys(int keys_codes_copy[BTN_COUNT]);

@@ -794,6 +794,35 @@ void flip_phase(const char *phase)
 #endif
 }
 
+unsigned long long timebase()
+{
+#ifdef PS3
+    unsigned long long t;
+    __asm__ volatile("mftb %0" : "=r"(t));
+    return t;
+#else
+    return 0;
+#endif
+}
+
+void perf_note_foreground(unsigned long long ticks)
+{
+#ifdef PS3
+    static unsigned long long total = 0;
+    static unsigned int calls = 0;
+    total += ticks;
+    calls++;
+    if (calls >= 600) {
+        const unsigned int avg_us_x10 = (unsigned int)((total / calls) * 100ULL / 798ULL); // 79.8 ticks per microsecond
+        log("perf: translucent foreground blend %u.%u us per call (%u calls)", avg_us_x10 / 10, avg_us_x10 % 10, calls);
+        total = 0;
+        calls = 0;
+    }
+#else
+    (void)ticks;
+#endif
+}
+
 void trail(const char *what, const char *detail)
 {
 #ifdef PS3
