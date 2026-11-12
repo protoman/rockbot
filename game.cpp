@@ -221,7 +221,6 @@ static void replay_trace_projectile_paths()
 
 void game::show_game(bool can_characters_move, bool can_scroll_stage)
 {
-    PS3_STEP("enter: game::show_game", NULL);
     if (leave_game == true) {
         exit_game();
     }

@@ -209,7 +209,6 @@ GameMediator::get_instance()->map_data[number].backgrounds[0].speed = 0;
 
 void classMap::show_map()
 {
-    PS3_STEP("enter: classMap::show_map", NULL);
     draw_dynamic_backgrounds();
     if (get_map_gfx_mode() == SCREEN_GFX_MODE_BACKGROUND) {
         draw_lib.show_gfx();
