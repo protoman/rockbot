@@ -299,6 +299,12 @@ void setup(const char *argv0)
         }
         g_main_stack_lo = (u32)(uintptr_t)st.addr;
         g_main_stack_hi = (u32)((uintptr_t)st.addr + st.size);
+        // paint the unused part of the stack: the support thread reports how deep the game went (stack high-water mark)
+        const u32 here = (u32)(uintptr_t)__builtin_frame_address(0);
+        const u32 paint_end = here > g_main_stack_lo + 4096 ? here - 4096 : g_main_stack_lo;
+        for (u32 a = g_main_stack_lo; a + 8 <= paint_end; a += 8) {
+            *(volatile u64 *)(uintptr_t)a = 0xA5A5A5A5A5A5A5A5ULL;
+        }
     }
 #endif
     if (argv0 != NULL && argv0[0] == '/') {
@@ -644,6 +650,25 @@ static void support_thread(void *arg)
             stale++;
         }
         g_main_stale_ticks = stale;
+        {
+            // stack high-water mark of the game thread: the painted part of its stack (see setup) is still untouched below the
+            // deepest point the game reached. Logged whenever it grows by 2 KB, so a log shows how close the game came to the end.
+            static u32 reported = 0;
+            const u32 lo = g_main_stack_lo;
+            const u32 hi = g_main_stack_hi;
+            if (hi > lo) {
+                u32 addr = lo;
+                while (addr + 8 <= hi && *(volatile u64 *)(uintptr_t)addr == 0xA5A5A5A5A5A5A5A5ULL) {
+                    addr += 8;
+                }
+                const u32 used = hi - addr;
+                if (used > reported + 2048) {
+                    reported = used;
+                    raw_log_line("stack high-water mark of the game thread (bytes in use): ", used, " of ", "");
+                    raw_log_line("   stack size: ", hi - lo, used + 8192 > hi - lo ? "  <-- LESS THAN 8 KB LEFT" : "", "");
+                }
+            }
+        }
         if (stale >= 15 && g_exit_requested == true) {
             raw_log_line("PS button pressed while the game thread was silent for ", stale * 100, " ms: quitting. file operation in progress: ", g_file_op[0] != 0 ? g_file_op : "none");
             raw_log_line("last log line: ", 0, "", g_last_line);
