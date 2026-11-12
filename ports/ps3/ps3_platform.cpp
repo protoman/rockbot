@@ -289,8 +289,8 @@ void setup(const char *argv0)
     sysUtilRegisterCallback(SYSUTIL_EVENT_SLOT1, exit_request_callback, NULL);
     start_support_threads();
     {
-        // how the process was started shows in the main thread's stack size (1 MB from SYS_PROCESS_PARAM; before it, the
-        // console's default when started from the package)
+        // how the process was started shows in the main thread's stack size: ps3load gives 1 MB, the installed package (the XMB)
+        // gets the console's default of 64 KB
         sys_ppu_thread_stack_t st;
         st.addr = NULL;
         st.size = 0;
