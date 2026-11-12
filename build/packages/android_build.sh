@@ -6,7 +6,8 @@
 # Native Android build (commandergenius / NDK / Gradle on this machine, no Docker).
 # Usage: ./android_build.sh [1|2] [--no-sign] [--no-aab]     (asks which game if omitted)
 # Signing: the release APK is signed with ~/.android/my-release-key.keystore when
-# ANDROID_KEYSTORE_PASS is set (or when run from a terminal, which prompts for the password);
+# ANDROID_KEYSTORE_PASS is set or the password is in KWallet (entry apk-keystore, folder Rockbot; see common.sh),
+# or when run from a terminal, which prompts for the password;
 # with --no-sign the aligned APK is left unsigned. Without a password and without a terminal the build fails
 # (an unsigned APK is refused by Google Play); android_sign.sh signs an APK afterwards.
 # Output: build/packages/Rockbot<N>_Android_<version>.apk and the Google Play bundle Rockbot<N>_Android_<version>.aab
@@ -192,7 +193,7 @@ case $response in
 			apksigner sign --ks "$KEYSTORE" --v1-signing-enabled true --v2-signing-enabled true "$ROCKDROIDDIR/$APK_NAME"
 		else
 			echo "ERROR: no ANDROID_KEYSTORE_PASS and no terminal to ask the keystore password: the APK would be left unsigned" >&2
-			echo "       (Google Play and Android refuse it). Set ANDROID_KEYSTORE_PASS, or sign it afterwards with ./android_sign.sh $APK_NAME, or use --no-sign." >&2
+			echo "       (Google Play and Android refuse it). Set ANDROID_KEYSTORE_PASS (or store it in KWallet: apk-keystore in the folder Rockbot), or sign it afterwards with ./android_sign.sh $APK_NAME, or use --no-sign." >&2
 			exit 1
 		fi
 		if ! $NO_SIGN && [ -f "$KEYSTORE" ]; then

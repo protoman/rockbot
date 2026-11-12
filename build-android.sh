@@ -14,7 +14,7 @@ set -o pipefail
 #   ROCKBOT_ANDROID_IMAGE   Image tag (default: rockbot-android:latest)
 #   ANDROID_KEYSTORE        Host keystore path (mounted at /keys/release.keystore)
 #   ANDROID_KEY_ALIAS       Key alias (default: alias_name)
-#   ANDROID_KEYSTORE_PASS   Keystore password
+#   ANDROID_KEYSTORE_PASS   Keystore password (default: KWallet entry apk-keystore, folder Rockbot)
 #   ANDROID_ABIS            NDK ABIs (default: arm64-v8a)
 #   NCPU                    ndk-build parallelism (default: 2)
 
@@ -127,6 +127,11 @@ if [[ -t 0 ]]; then
     DOCKER_ARGS+=(-i)
 fi
 
+# password: the variable, else KWallet (build/packages/common.sh)
+if [[ -z "${ANDROID_KEYSTORE_PASS:-}" ]] && ! $NO_SIGN; then
+    source "$(dirname "${BASH_SOURCE[0]}")/build/packages/common.sh"
+    android_keystore_password || true
+fi
 if [[ -n "${ANDROID_KEYSTORE_PASS:-}" ]]; then
     DOCKER_ARGS+=(-e "ANDROID_KEYSTORE_PASS=${ANDROID_KEYSTORE_PASS}")
 fi
