@@ -650,11 +650,93 @@ namespace format_v4 {
         return res;
     }
 
+    // The game folders were called RockDroid1/RockDroid2 until the rename to Rockbot1/Rockbot2. The folder name is also part of
+    // the save file names, so the old name is still needed to find saves and to ignore the old folder left behind by an update.
+    static std::string legacy_game_name(const std::string &name)
+    {
+        if (name.size() == 8 && name.compare(0, 7, "Rockbot") == 0) {
+            return std::string("RockDroid") + name.substr(7);
+        }
+        return std::string();
+    }
+
     std::vector<std::string> file_io::read_game_list()
     {
         std::string filename = GAMEPATH + "/games/";
         filename = StringUtils::clean_filename(filename);
-        return read_directory_list(filename, true);
+        std::vector<std::string> res = read_directory_list(filename, true);
+        // an update of the Android app extracts the new Rockbot1 next to the old RockDroid1 folder (same game, stale copy):
+        // do not offer it as a second game
+        for (size_t i = 0; i < res.size(); i++) {
+            std::string legacy = legacy_game_name(res[i]);
+            if (legacy.empty()) {
+                continue;
+            }
+            for (size_t j = res.size(); j-- > 0; ) {
+                if (res[j] == legacy) {
+                    res.erase(res.begin() + j);
+                    if (j < i) {
+                        i--;
+                    }
+                }
+            }
+        }
+        return res;
+    }
+
+    // Saves of the game GAMENAME written under its old name (RockDroid1_00.sav) are copied to the new name (Rockbot1_00.sav),
+    // unless a save with the new name already exists. The old files stay where they are.
+    void file_io::migrate_legacy_saves()
+    {
+#if !defined(PSP) && !defined(PLAYSTATION2)
+        std::string legacy = legacy_game_name(GAMENAME);
+        if (legacy.empty()) {
+            return;
+        }
+        std::string dir_path = StringUtils::clean_filename(std::string(SAVEPATH) + "/");
+        DIR *dir = opendir(dir_path.c_str());
+        if (dir == NULL) {
+            return;
+        }
+        std::vector<std::string> names;
+        for (dirent *entry = readdir(dir); entry != NULL; entry = readdir(dir)) {
+            names.push_back(std::string(entry->d_name));
+        }
+        closedir(dir);
+        for (size_t i = 0; i < names.size(); i++) {
+            const std::string &name = names[i];
+            if (name.size() < legacy.size() + 4 || name.compare(0, legacy.size(), legacy) != 0 || name.compare(name.size() - 4, 4, ".sav") != 0) {
+                continue;
+            }
+            std::string rest = name.substr(legacy.size());   // ".sav" or "_00.sav"
+            if (rest[0] != '.' && rest[0] != '_') {
+                continue;
+            }
+            std::string from = StringUtils::clean_filename(std::string(SAVEPATH) + "/" + name);
+            std::string to = StringUtils::clean_filename(std::string(SAVEPATH) + "/" + GAMENAME + rest);
+            if (file_exists(to)) {
+                continue;
+            }
+            FILE *in = fopen(from.c_str(), "rb");
+            if (in == NULL) {
+                continue;
+            }
+            FILE *out = fopen(to.c_str(), "wb");
+            bool ok = (out != NULL);
+            char buffer[4096];
+            size_t n;
+            while (ok && (n = fread(buffer, 1, sizeof(buffer), in)) > 0) {
+                ok = (fwrite(buffer, 1, n, out) == n);
+            }
+            fclose(in);
+            if (out != NULL) {
+                ok = (fclose(out) == 0) && ok;
+            }
+            if (!ok) {
+                remove(to.c_str());   // never leave a half-copied save under the new name
+            }
+        }
+#endif
     }
 
     // @TODO: make this work in multiplatform

@@ -65,6 +65,7 @@ namespace format_v4 {
 
         bool file_exists(std::string filename) const;
         std::vector<std::string> read_game_list();
+        void migrate_legacy_saves();
         std::vector<std::string> read_directory_list(std::string filename, bool dir_only);
         std::vector<std::string> read_file_list(std::string filename);
 

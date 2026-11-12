@@ -579,6 +579,8 @@ int main(int argc, char *argv[])
 
 #endif
 
+    // saves written when the game folder was still called RockDroid1/2
+    fio.migrate_legacy_saves();
 
 #ifdef BOOT_LOG
     BOOT_LOG("main: graphLib.preload");
