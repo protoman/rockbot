@@ -1,0 +1,11 @@
+--- a/project/AndroidManifestTemplate.xml
++++ b/project/AndroidManifestTemplate.xml
+@@ -28,7 +28,7 @@
+ 				<category android:name="android.intent.category.LAUNCHER" />
+ 				<category android:name="android.intent.category.MULTIWINDOW_LAUNCHER" /> <!-- Samsung's multiwindow -->
+ 				<action android:name="com.sec.android.airview.HOVER" /> <!-- Stupid Samsung requires their own intent for finger-hover events -->
+-				<!-- <category android:name="android.intent.category.LEANBACK_LAUNCHER" /> --> <!-- Android TV requires this -->
++				<category android:name="android.intent.category.LEANBACK_LAUNCHER" /> <!-- Android TV / Fire TV list the app in their launcher with this -->
+ 				<category android:name="tv.ouya.intent.category.GAME" /> <!-- For that one user who still got an OUYA in his living room and won't throw it away just because someone else decides that it's dead -->
+ 			</intent-filter>
+ 			<!-- ==OPENFILE== --> <intent-filter>

@@ -250,11 +250,34 @@ void inputLib::read_ps3_pad()
 #endif
 }
 
+#ifdef ANDROID
+// Fire TV / Android TV remote: the D-pad, Select (jump), Menu (start) and Back (quit) arrive as ordinary keys (see
+// RedefinedKeys in AndroidAppSettings.cfg). The remote's media keys have no SDL key of their own in Pelya's SDL: play/pause
+// arrives as KP2, rewind as KP1, fast forward as KP3, previous/next as KP5/KP8. They become attack, dash, shield, L and R,
+// so the whole game can be played with the remote alone.
+static int android_remote_key(int sym, const int *keys)
+{
+    switch (sym) {
+    case SDLK_KP2: return keys[BTN_ATTACK];
+    case SDLK_KP1: return keys[BTN_DASH];
+    case SDLK_KP3: return keys[BTN_SHIELD];
+    case SDLK_KP5: return keys[BTN_L];
+    case SDLK_KP8: return keys[BTN_R];
+    default: return sym;
+    }
+}
+#endif
+
 // keyboard key down/up -> buttons (Android: the built-in device uses the default keys)
 void inputLib::handle_keyboard_event()
 {
     if (SharedData::get_instance()->game_config.input_type == INPUT_TYPE_DOUBLE || SharedData::get_instance()->game_config.input_type == INPUT_TYPE_KEYBOARD) {
         int *key_config_tmp = SharedData::get_instance()->game_config.keys_codes;
+#ifdef SDL3
+        int key_sym = event.key.key;
+#else
+        int key_sym = event.key.keysym.sym;
+#endif
 
         if (event.type == SDL_KEYDOWN || event.type == SDL_KEYUP) {
 #ifdef ANDROID
@@ -266,17 +289,12 @@ void inputLib::handle_keyboard_event()
                 //__android_log_print(ANDROID_LOG_INFO, "###ROCKBOT###", "### USING USER-CONFIG ###");
                 key_config_tmp = SharedData::get_instance()->game_config.keys_codes;
             }
+            key_sym = android_remote_key(key_sym, key_config_tmp);
 #endif
         }
         if (event.type == SDL_KEYDOWN) {
             for (int i=0; i<BTN_COUNT; i++) {
-                if (key_config_tmp[i] != -1 && key_config_tmp[i] ==
-#ifdef SDL3
-                    event.key.key
-#else
-                    event.key.keysym.sym
-#endif
-                ) {
+                if (key_config_tmp[i] != -1 && key_config_tmp[i] == key_sym) {
                     p1_input[i] = 1;
                     _used_keyboard = true;
                     if (i == BTN_START) {
@@ -290,13 +308,7 @@ void inputLib::handle_keyboard_event()
             }
         } else if (event.type == SDL_KEYUP) {
             for (int i=0; i<BTN_COUNT; i++) {
-                if (key_config_tmp[i] != -1 && key_config_tmp[i] ==
-#ifdef SDL3
-                    event.key.key
-#else
-                    event.key.keysym.sym
-#endif
-                ) {
+                if (key_config_tmp[i] != -1 && key_config_tmp[i] == key_sym) {
                     p1_input[i] = 0;
                     _used_keyboard = true;
                     if (i == BTN_JUMP) {

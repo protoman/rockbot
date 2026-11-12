@@ -61,8 +61,8 @@ fi
 export PELYA_ANDROID_SDK="$ANDROID_BASE/commandergenius"
 
 # Patches for the commandergenius tree that are newer than the Docker image / the pinned commit
-# (ports/android/overlay/0003-*.patch and up). Applied once; a patch that is already there is skipped.
-for overlay_patch in "$SCRIPT_DIR/../../ports/android/overlay/"0003-*.patch; do
+# (ports/android/overlay/0003-*.patch and up: mikmod types, Fire TV launcher entry). Applied once; a patch that is already there is skipped.
+for overlay_patch in "$SCRIPT_DIR/../../ports/android/overlay/"000[3-9]-*.patch; do
     [ -f "$overlay_patch" ] || continue
     if git -C "$PELYA_ANDROID_SDK" apply --check "$overlay_patch" 2>/dev/null; then
         git -C "$PELYA_ANDROID_SDK" apply "$overlay_patch" && echo "Applied $(basename "$overlay_patch") to $PELYA_ANDROID_SDK"
@@ -113,6 +113,8 @@ case $response in
 		cp ./data_$VERSIONNAME.zip $PELYA_ANDROID_SDK/project/jni/application/rockbot/AndroidData/
 		#copy splashscreen (from selected game folder)
 		cp "$LOGO_SRC" $PELYA_ANDROID_SDK/project/jni/application/src/AndroidData/logo.png
+		# Android TV / Fire TV banner (320x180, shown in the TV launcher); the source folder is the repository root
+		cp "$SCRIPT_DIR/files/android/banner_v$version_number.png" $PELYA_ANDROID_SDK/project/jni/application/src/banner.png
 
 		cd $PELYA_ANDROID_SDK
 

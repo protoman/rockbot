@@ -167,6 +167,7 @@ rm -f "$APP_DIR/AndroidData/"*.zip
 cp "$WORK_DIR/data_${VERSION_NAME}.zip" "$APP_DIR/AndroidData/"
 cp "$ANDROID_FILES/logo_v${VERSION_NUMBER}.png" "$APP_DIR/AndroidData/logo.png"
 cp "$ANDROID_FILES/icon_v${VERSION_NUMBER}.png" "$APP_DIR/icon.png"
+cp "$ANDROID_FILES/banner_v${VERSION_NUMBER}.png" "$APP_DIR/banner.png"   # Fire TV / Android TV launcher banner
 
 echo "📝 Patching AndroidAppSettings.cfg..."
 APP_CPPFLAGS="$(printf '%s' "-DANDROID -DHANDHELD -std=c++11 -I. -I${NDK_SYSROOT_INC} -I${NDK_LIBCXX_INC} -I./aux_tools -I./character -I./character/movement -I./file -I./file/format -I./file/v4 -I./graphic -I./objects -I./options -I./ports/android -I./scenes" | tr -s '[:space:]' ' ')"

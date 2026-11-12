@@ -114,6 +114,21 @@ cmake --build build/editor_cmake -j"$(nproc)"                        # writes bu
 
 Keys and gamepad buttons can be changed in the options menu.
 
+### Fire TV / Android TV remote
+
+The Android build appears in the Fire TV and Android TV launcher and can be played with the remote alone (a gamepad works too, as on any Android device):
+
+| Remote button | Action |
+|---|---|
+| D-pad | Move |
+| Select | Jump (also confirms in the menus) |
+| Play / pause | Shoot (also cancels in the menus) |
+| Rewind | Dash / slide |
+| Fast forward | Shield |
+| Previous / next track | Previous / next weapon |
+| Menu (three lines) | Start / pause |
+| Back | Quit / back |
+
 ### Command line options
 
 | Option | Effect |

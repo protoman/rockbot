@@ -3,6 +3,10 @@ ROCKBOT
 ###########################################################################################################################
 
 -------------------------------------------------------------------------------------------------------------------------------
+
+Add support for FireTV Stick Android
+    # DONE in code (not tried on a device yet): LEANBACK_LAUNCHER entry + TV banner (ports/android/overlay/0004), remote keys
+    # (RedefinedKeys in build/packages/files/android/AndroidAppSettings.cfg + android_remote_key in inputlib.cpp), see README.
 -------------------------------------------------------------------------------------------------------------------------------
 
 Now, I want to create a general release script.

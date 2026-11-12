@@ -127,3 +127,6 @@ build/packages/raspberry/
 build/packages/release_logs/
 build/rockbot_*
 *.AppImage
+
+# Fire TV banner copied into the repository root by the Android build
+/banner.png
