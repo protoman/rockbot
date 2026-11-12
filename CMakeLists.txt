@@ -173,6 +173,7 @@ if(ROCKBOT_PS3)
         -lm
         -lrt
         -llv2
+        -llv2dbg
         -lsysutil
         -lsysfs
         -lio

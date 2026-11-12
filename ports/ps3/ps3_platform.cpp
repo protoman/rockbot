@@ -24,6 +24,8 @@
 #include <exception>
 #include <new>
 #include <io/pad.h>
+#include <sys/dbg.h>
+#include <lv2/thread.h>
 #include <sys/process.h>
 #include <rsx/rsx.h>
 #include <rsx/commands.h>
@@ -234,6 +236,10 @@ namespace ps3_platform {
 // operation) used to leave the console frozen with the PS button dead. This second callback (slot 1; SDL has its own)
 // only records the request; update() quits the process when the game keeps running 3 seconds after it.
 static volatile bool g_exit_requested = false;
+// the game thread (set in setup), read by the support thread to report where a frozen game is (see dump_main_thread_context)
+static volatile u64 g_main_thread_id = 0;
+static volatile u32 g_main_stack_lo = 0;
+static volatile u32 g_main_stack_hi = 0;
 static void raw_log_line(const char *a, u32 number, const char *b, const char *c);
 
 static void exit_request_callback(u64 status, u64 param, void *usrdata)
@@ -287,6 +293,12 @@ void setup(const char *argv0)
         st.size = 0;
         sysThreadGetStackInformation(&st);
         log("process: main thread stack %u bytes", (unsigned)st.size);
+        sys_ppu_thread_t main_id = 0;
+        if (sysThreadGetId(&main_id) == 0) {
+            g_main_thread_id = (u64)main_id;
+        }
+        g_main_stack_lo = (u32)(uintptr_t)st.addr;
+        g_main_stack_hi = (u32)((uintptr_t)st.addr + st.size);
     }
 #endif
     if (argv0 != NULL && argv0[0] == '/') {
@@ -480,6 +492,118 @@ static void dump_why_and_trail(const char *why)
     dump_trail();
 }
 
+// ---- where is the game thread? -----------------------------------------------------------------------------------------
+// The flight recorder only knows the steps the game announced. When the game thread is silent, the support thread asks the
+// console where it is: status (running / sleeping in the kernel), program counter, link register, stack pointer and the call
+// chain (the PowerPC back chain), and the same for every other thread of the process. The addresses are turned into
+// function names with addr2line on the unstripped rockbot_playstation3 ELF. No libc function is used here.
+
+static void put_hex(char *dst, u32 &n, u32 cap, u64 v)
+{
+    static const char digits[] = "0123456789abcdef";
+    put_str(dst, n, cap, "0x");
+    bool started = false;
+    for (int shift = 60; shift >= 0; shift -= 4) {
+        const u32 d = (u32)((v >> shift) & 0xf);
+        if (d != 0) {
+            started = true;
+        }
+        if ((started || shift == 0) && n + 1 < cap) {
+            dst[n++] = digits[d];
+        }
+    }
+}
+
+// prints: a hex(x) b hex(y) c hex(z)   (b and c may be NULL)
+static void raw_hex_line(const char *a, u64 x, const char *b, u64 y, const char *c, u64 z)
+{
+    char line[300];
+    u32 n = 0;
+    put_str(line, n, sizeof(line), a);
+    put_hex(line, n, sizeof(line), x);
+    if (b != NULL) {
+        put_str(line, n, sizeof(line), b);
+        put_hex(line, n, sizeof(line), y);
+    }
+    if (c != NULL) {
+        put_str(line, n, sizeof(line), c);
+        put_hex(line, n, sizeof(line), z);
+    }
+    put_str(line, n, sizeof(line), "\n");
+    raw_append(line, n);
+}
+
+static void dump_thread_context(const char *label, sys_ppu_thread_t id, bool with_chain)
+{
+    static sys_dbg_ppu_thread_context_t ctx; // about 1.2 KB: not on the helper thread's small stack
+    sys_dbg_ppu_thread_status_t status = PPU_THREAD_STATUS_UNKNOWN;
+    const s32 rs = sysDbgGetPPUThreadStatus(id, &status);
+    raw_hex_line(label, (u64)id, " status (0 idle, 1 runnable, 2 running, 3 sleeping in the kernel, 4 stop, 5 zombie, 7 unknown): ", (u64)status, rs != 0 ? " call result: " : NULL, (u64)(u32)rs);
+    const s32 rc = sysDbgReadPPUThreadContext(id, &ctx);
+    if (rc != 0) {
+        raw_hex_line("THREAD:   registers not readable, result ", (u64)(u32)rc, NULL, 0, NULL, 0);
+        return;
+    }
+    raw_hex_line("THREAD:   pc ", ctx.pc, " lr ", ctx.lr, " sp ", ctx.gpr[1]);
+    if (with_chain == false) {
+        return;
+    }
+    const u64 lo = g_main_stack_lo;
+    const u64 hi = g_main_stack_hi;
+    u64 sp = ctx.gpr[1];
+    raw_hex_line("THREAD:   stack range ", lo, " - ", hi, " toc r2 ", ctx.gpr[2]);
+    if (sp >= lo && sp <= hi) {
+        raw_hex_line("THREAD:   stack bytes in use ", hi - sp, " of ", hi - lo, NULL, 0);
+    } else {
+        raw_hex_line("THREAD:   the stack pointer is OUTSIDE the stack range: sp ", sp, NULL, 0, NULL, 0);
+        return;
+    }
+    // call chain: word 0 of a frame points to the caller's frame, the return address into the caller is saved at +16 of it
+    for (u32 depth = 0; depth < 28; depth++) {
+        if (sp < lo || sp + 32 > hi) {
+            break;
+        }
+        const u64 back = *(volatile u64 *)(uintptr_t)sp;
+        if (back <= sp || back + 32 > hi || (back & 7) != 0) {
+            break;
+        }
+        const u64 caller_pc = *(volatile u64 *)(uintptr_t)(back + 16);
+        raw_hex_line("THREAD:   called from ", caller_pc, " (frame at ", back, NULL, 0);
+        sp = back;
+    }
+}
+
+static void dump_main_thread_context()
+{
+    if (g_main_thread_id == 0) {
+        raw_log_line("THREAD: the game thread id is unknown", 0, "", "");
+        return;
+    }
+    raw_log_line("THREAD: where the game thread is", 0, "", "");
+    dump_thread_context("THREAD: game thread id ", (sys_ppu_thread_t)g_main_thread_id, true);
+    static sys_ppu_thread_t ids[24];
+    u64 num = 24;
+    u64 all = 0;
+    const s32 r = sysDbgGetPPUThreadIds(ids, &num, &all);
+    if (r != 0) {
+        raw_hex_line("THREAD: thread list not available, result ", (u64)(u32)r, NULL, 0, NULL, 0);
+        return;
+    }
+    raw_hex_line("THREAD: threads in the process ", all, NULL, 0, NULL, 0);
+    for (u64 i = 0; i < num && i < 24; i++) {
+        if ((u64)ids[i] == g_main_thread_id) {
+            continue;
+        }
+        char name[64];
+        for (u32 k = 0; k < sizeof(name); k++) {
+            name[k] = 0;
+        }
+        sysDbgGetPPUThreadName(ids[i], name);
+        raw_log_line("THREAD: other thread named ", 0, " ", name);
+        dump_thread_context("THREAD:   id ", ids[i], false);
+    }
+}
+
 static void rb_terminate_handler()
 {
     char what[160];
@@ -547,6 +671,7 @@ static void support_thread(void *arg)
             }
             if (stale == 30 || stale == 200) {
                 dump_why_and_trail("STUCK: the last steps of the game thread, oldest first:");
+                dump_main_thread_context();
             }
         }
     }

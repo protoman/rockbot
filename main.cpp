@@ -377,46 +377,7 @@ void main_loop()
     }
 }
 
-#ifdef PS3
-#include <sys/thread.h>
-// A program started from the XMB (the installed package) gets a 64 KB main thread stack, ps3load gives 1 MB, and the game builds
-// its whole stage on the stack (it froze right after, only when started from the package). A SYS_PROCESS_PARAM stack
-// froze the start-up in the same package, so the game runs on a thread with a 1 MB stack instead and the main thread waits for it.
-static int rockbot_main(int argc, char *argv[]);
-
-struct ps3_game_thread_args {
-    int argc;
-    char **argv;
-    int result;
-};
-
-static void ps3_game_thread(void *arg)
-{
-    ps3_game_thread_args *args = (ps3_game_thread_args *)arg;
-    args->result = rockbot_main(args->argc, args->argv);
-    sysThreadExit(0);
-}
-
 int main(int argc, char *argv[])
-{
-    static ps3_game_thread_args args;
-    args.argc = argc;
-    args.argv = argv;
-    args.result = 0;
-    sys_ppu_thread_t game_thread;
-    const s32 r = sysThreadCreate(&game_thread, ps3_game_thread, &args, 1001, 0x100000, THREAD_JOINABLE, (char *)"rb_game");
-    if (r != 0) {
-        return rockbot_main(argc, argv); // no big stack: better than not starting
-    }
-    u64 thread_result = 0;
-    sysThreadJoin(game_thread, &thread_result);
-    return args.result;
-}
-
-static int rockbot_main(int argc, char *argv[])
-#else
-int main(int argc, char *argv[])
-#endif
 {
 #ifdef BOOT_LOG
 #ifdef WII
