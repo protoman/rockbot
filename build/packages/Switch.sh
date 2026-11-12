@@ -2,7 +2,7 @@
 # Builds the Nintendo Switch package (CMake + devkitA64) and copies the zip.
 # Usage: ./Switch.sh [1|2]     (asks which game if omitted)
 # DEVKITPRO selects the SDK (see ../../ports/switch/build.sh).
-# The zip holds a Rockbot<N>_Switch folder: copy it to the SD card as /switch/rockbot/ (Homebrew Menu).
+# The zip holds a Rockbot<N>_Switch folder: copy it to the SD card as /switch/Rockbot<N>/ (Homebrew Menu; one folder per game).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

@@ -7,7 +7,7 @@
 #   1|2           which game to package (default 1): build/games/Rockbot<N>
 #   --no-package  only compile
 #
-# Output: res/switch/Rockbot<N>_Switch/   the folder to copy to the SD card as /switch/rockbot/
+# Output: res/switch/Rockbot<N>_Switch/   the folder to copy to the SD card as /switch/Rockbot<N>/, one folder per game
 #                                           (rockbot_switch.nro + games/ shared/ fonts/; saves go there too)
 #         res/switch/Rockbot<N>_Switch.zip
 #
@@ -79,5 +79,5 @@ find "$STAGE" \( -name '.svn' -o -name 'errors.log' -o -name '*.sav' \) -prune -
 
 rm -f "$STAGE.zip"
 ( cd "$BUILD" && zip -qr "$(basename "$STAGE").zip" "$(basename "$STAGE")" )
-echo "Switch package folder: $STAGE   (copy to the SD card as /switch/rockbot/)"
+echo "Switch package folder: $STAGE   (copy to the SD card as /switch/Rockbot${GAME_NUMBER}/, one folder per game)"
 echo "Switch package zip: $STAGE.zip"

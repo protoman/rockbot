@@ -295,9 +295,22 @@ void get_filepath(const char *argv0)
         struct stat st;
         if (stat((FILEPATH + "games").c_str(), &st) != 0) {
             fatInitDefault(); // mounts the SD Gecko / SD2SP2 slots (sd:, carda:, cardb:)
+            bool found = false;
+            // the loader usually gives the path of the .dol as argv[0]: its folder is the game that was started. Without this,
+            // with Rockbot 1 and Rockbot 2 installed side by side the list below always finds Rockbot 1 first.
+            if (argv0 != NULL) {
+                std::string dol_path(argv0);
+                std::string::size_type slash = dol_path.find_last_of('/');
+                if (slash != std::string::npos) {
+                    std::string dir = dol_path.substr(0, slash + 1);
+                    if (stat((dir + "games").c_str(), &st) == 0) {
+                        FILEPATH = dir;
+                        found = true;
+                    }
+                }
+            }
             const char* roots[] = { "sd:", "carda:", "cardb:" };
             const char* folders[] = { "/apps/rockbot1/", "/apps/rockbot2/", "/apps/rockbot/", "/rockbot1/", "/rockbot2/", "/rockbot/" };
-            bool found = false;
             for (size_t r = 0; !found && r < sizeof(roots) / sizeof(roots[0]); r++) {
                 for (size_t f = 0; !found && f < sizeof(folders) / sizeof(folders[0]); f++) {
                     std::string dir = std::string(roots[r]) + folders[f];

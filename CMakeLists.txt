@@ -150,6 +150,10 @@ if(ROCKBOT_PS3)
     set(SDL_GFX_INCLUDE_DIRS "${PORTLIBS}/include/SDL")
     set(SDL_GFX_FOUND TRUE)
     add_definitions(-DPS3 -D__PSL1GHT__)
+    # which game the build is packaged for (ports/ps3/build.sh passes it): the data of the installed package
+    # /dev_hdd0/game/ROCKBOT0<N> is the fallback data folder. Only ps3_platform.cpp is compiled with it.
+    set(ROCKBOT_PS3_GAME_NUMBER 1 CACHE STRING "PS3 game number (1 or 2)")
+    set_source_files_properties(ports/ps3/ps3_platform.cpp PROPERTIES COMPILE_DEFINITIONS "ROCKBOT_PS3_GAME_NUMBER=${ROCKBOT_PS3_GAME_NUMBER}")
     set(ROCKBOT_EXTRA_LIBS
         ${PORTLIBS}/lib/libSDL_gfx.a
         ${PORTLIBS}/lib/libSDL_ttf.a

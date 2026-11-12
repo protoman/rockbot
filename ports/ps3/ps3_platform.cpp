@@ -296,8 +296,11 @@ void get_filepath(std::string &filepath, int maxpathlen)
         candidates.push_back(g_app_path);
     }
 #ifdef PS3
-    candidates.push_back("/dev_hdd0/game/ROCKBOT01/USRDIR/");
-    candidates.push_back("/dev_hdd0/game/ROCKBOT02/USRDIR/");
+    // the package this build belongs to (ROCKBOT01 = Rockbot 1, ROCKBOT02 = Rockbot 2)
+#ifndef ROCKBOT_PS3_GAME_NUMBER
+#define ROCKBOT_PS3_GAME_NUMBER 1
+#endif
+    candidates.push_back(std::string("/dev_hdd0/game/ROCKBOT0") + (char)('0' + ROCKBOT_PS3_GAME_NUMBER) + "/USRDIR/");
 #endif
 
     for (size_t i = 0; i < candidates.size(); i++) {

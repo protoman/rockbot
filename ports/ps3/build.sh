@@ -56,7 +56,8 @@ fi
 cmake -S "$ROOT" -B "$BUILD" \
     -DCMAKE_TOOLCHAIN_FILE="$ROOT/cmake/toolchain-ps3.cmake" \
     -DPS3DEV="$PS3DEV" \
-    -DCMAKE_BUILD_TYPE=Release
+    -DCMAKE_BUILD_TYPE=Release \
+    -DROCKBOT_PS3_GAME_NUMBER="$GAME_NUMBER"
 
 cmake --build "$BUILD" -j"$(nproc)"
 

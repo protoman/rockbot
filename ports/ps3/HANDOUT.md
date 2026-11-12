@@ -105,7 +105,7 @@ What was wrong on a real PS3 (all fine in RPCS3), and what was done:
    (PS button) only ran in the flip. `ps3_platform::update()` now runs on every flip and every pad poll (throttled).
 5. **Debugging on the console**: `PS3_TRACE("...")` writes progress lines to `/dev_hdd0/tmp/rockbot/rockbot_ps3.log`
    (buffered, fsync'ed on flush; also slow frames over 45 ms, sfx plays, RSX wraps, pad changes). Read it over FTP while
-   the game runs. The game DATA is read from the installed `/dev_hdd0/game/ROCKBOT01/USRDIR/games/Rockbot1/`, not from the
+   the game runs. The game DATA is read from the installed `/dev_hdd0/game/ROCKBOT0<N>/USRDIR/games/Rockbot<N>/` (N = the game number the build was made for), not from the
    `ps3load` upload (which only sends the EBOOT); `ports/ps3/build.sh --no-package` does not refresh the EBOOT.
 6. Stalls seen on hardware: ~20 frames at 56 ms after a `.mod` music load, 540-640 ms at the boss start (boss music/scene
    loading). Jumping itself showed no slow frames (threshold 45 ms).
