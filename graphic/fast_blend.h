@@ -66,6 +66,63 @@ inline void copy_row_keyed(uint16_t *dst, const uint16_t *src, int count, bool u
     }
 }
 
+// ---- 32-bit surfaces (the SDL2 builds: ARGB8888, ABGR8888, ...): four 8-bit lanes --------------------------------------------------
+// Every lane is blended on its own, so the order of the channels does not matter. Two multiplications handle two lanes each (the even
+// and the odd bytes of the word). 'a' is the surface alpha 1..254; the multiplier a + (a >> 7) goes from 1 to 255 and its complement
+// from 255 to 1, so a lane never overflows its 16-bit field. A source pixel counts as opaque (its alpha lane as 255) unless it has a
+// per-pixel alpha, in which case SDL2's own rule is followed: srcA = pixelA * a / 255, c = sc*srcA/255 + (255-srcA)*dc/255, and
+// dstA = srcA + (255-srcA)*dA/255.
+
+// source pixel with alpha 255 (or without an alpha lane): 's' must already carry 0xFF in its alpha lane
+inline uint32_t blend32_opaque_pixel(uint32_t s, uint32_t d, uint32_t a)
+{
+    const uint32_t m = a + (a >> 7);
+    const uint32_t im = 256 - m;
+    const uint32_t even = (s & 0x00FF00FFu) * m + (d & 0x00FF00FFu) * im;
+    const uint32_t odd = ((s >> 8) & 0x00FF00FFu) * m + ((d >> 8) & 0x00FF00FFu) * im;
+    return ((even >> 8) & 0x00FF00FFu) | (odd & 0xFF00FF00u);
+}
+
+// any source pixel: amask = alpha lane of the format (0 = none), ashift = its bit position
+inline uint32_t blend32_pixel(uint32_t s, uint32_t d, uint32_t a, uint32_t amask, int ashift)
+{
+    if (amask == 0) {
+        return blend32_opaque_pixel(s, d, a);
+    }
+    const uint32_t pa = (s & amask) >> ashift;
+    if (pa == 255) {
+        return blend32_opaque_pixel(s, d, a);
+    }
+    const uint32_t sa = (pa * a) / 255;
+    if (sa == 0) {
+        return d;
+    }
+    uint32_t out = 0;
+    for (int shift = 0; shift < 32; shift += 8) {
+        const uint32_t sc = (s >> shift) & 0xFF;
+        const uint32_t dc = (d >> shift) & 0xFF;
+        const uint32_t c = (shift == ashift) ? (sa + ((255 - sa) * dc) / 255) : ((sc * sa) / 255 + ((255 - sa) * dc) / 255);
+        out |= (c > 255 ? 255 : c) << shift;
+    }
+    return out;
+}
+
+// a row of 'count' pixels. keep = bits of the destination word that are not touched (a padding lane of a format without alpha).
+// Pixels whose colour (the word without the alpha lane) equals key_rgb are skipped when use_key is true.
+inline void blend32_row(uint32_t *dst, const uint32_t *src, int count, uint32_t a, uint32_t amask, int ashift,
+                        uint32_t keep, bool use_key, uint32_t key_rgb)
+{
+    const uint32_t rgb = ~amask;
+    for (int x = 0; x < count; x++) {
+        const uint32_t p = src[x];
+        if (use_key && (p & rgb) == key_rgb) {
+            continue;
+        }
+        const uint32_t d = dst[x];
+        dst[x] = (blend32_pixel(p, d, a, amask, ashift) & ~keep) | (d & keep);
+    }
+}
+
 // Geometry of SDL_BlitSurface: the part of the source to read (srcrect, or the whole surface), clipped to the source, then to the
 // destination's clip rectangle. Returns false when nothing is left to draw. Same rules as SDL 1.2's SDL_UpperBlit.
 struct BlitArea {

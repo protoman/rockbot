@@ -19,6 +19,17 @@
 #ifdef PS3
 #include "graphic/fast_blend.h"
 #endif
+// The SDL2 builds on slow CPUs: colour key + alpha blits with 32-bit surfaces, see graphic/sdl2_fast_alpha.h (it checks itself on the
+// device and falls back to SDL when anything is not as expected)
+#if defined(SDL2) && (defined(PSP) || defined(VITA))
+#ifdef PSP
+#define SDL2_FAST_ALPHA_LOG(...) psp_platform::log(__VA_ARGS__)
+#else
+#define SDL2_FAST_ALPHA_LOG(...) vita_platform::log(__VA_ARGS__)
+#endif
+#include "graphic/sdl2_fast_alpha.h"
+#define ROCKBOT_SDL2_FAST_ALPHA 1
+#endif
 #include <cerrno>
 #include <cstring>
 #ifdef PS3
@@ -830,6 +841,11 @@ int SDLL_SetColorKey(SDL_Surface *surface, int flag, Uint32 key)
 
 int SDLL_BlitSurface(SDL_Surface *src, SDL_Rect *srcrect, SDL_Surface *dst, SDL_Rect *dstrect)
 {
+#ifdef ROCKBOT_SDL2_FAST_ALPHA
+	if (sdl2_fast_alpha::try_blit(src, srcrect, dst, dstrect) == true) {
+		return 0;
+	}
+#endif
 	return SDL_BlitSurface(src, srcrect, dst, dstrect);
 }
 
