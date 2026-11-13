@@ -19,13 +19,18 @@
 #ifdef PS3
 #include "graphic/fast_blend.h"
 #endif
-// The SDL2 builds on slow CPUs: colour key + alpha blits with 32-bit surfaces, see graphic/sdl2_fast_alpha.h (it checks itself on the
-// device and falls back to SDL when anything is not as expected)
-#if defined(SDL2) && (defined(PSP) || defined(VITA))
-#ifdef PSP
+// The SDL2 builds: colour key + alpha blits with 32-bit surfaces, see graphic/sdl2_fast_alpha.h. SDL2 has no fast path for that
+// combination (it ignores RLE for it), and a profile of the game on a PC showed 77 % of the instructions of a stage going into one such
+// blit (the translucent foreground). The code checks itself on the device and falls back to SDL when anything is not as expected.
+#if defined(SDL2)
+#if defined(PSP)
 #define SDL2_FAST_ALPHA_LOG(...) psp_platform::log(__VA_ARGS__)
-#else
+#elif defined(VITA)
 #define SDL2_FAST_ALPHA_LOG(...) vita_platform::log(__VA_ARGS__)
+#elif defined(SWITCH)
+#define SDL2_FAST_ALPHA_LOG(...) switch_platform::log(__VA_ARGS__)
+#else
+#define SDL2_FAST_ALPHA_LOG(...) do { std::printf(__VA_ARGS__); std::printf("\n"); } while (0)
 #endif
 #include "graphic/sdl2_fast_alpha.h"
 #define ROCKBOT_SDL2_FAST_ALPHA 1
