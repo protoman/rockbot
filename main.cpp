@@ -529,6 +529,7 @@ int main(int argc, char *argv[])
     PS3_STEP("main: about to load the config", NULL);
     fio.load_config(SharedData::get_instance()->game_config);
     PS3_STEP("main: config loaded", NULL);
+    gameControl.set_show_fps_enabled(SharedData::get_instance()->game_config.show_fps != 0); // the FPS counter option is saved in the config
 #endif
 
 #ifdef BOOT_LOG

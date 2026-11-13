@@ -310,6 +310,7 @@ void game_menu::show_config_wii()
         selected_option = main_config_picker.pick(selected_option+1);
         if (selected_option != -1) {
             SharedData::get_instance()->game_config.wii_joystick_type = selected_option;
+            fio.save_config(SharedData::get_instance()->game_config);
             main_config_picker.draw();
         }
     }
@@ -499,6 +500,11 @@ void game_menu::show_config_performance()
             }
         } else if (selected_option == 1) {
             gameControl.set_show_fps_enabled(!gameControl.get_show_fps_enabled());
+            SharedData::get_instance()->game_config.show_fps = gameControl.get_show_fps_enabled() ? 1 : 0;
+        }
+        if (selected_option == 0 || selected_option == 1) {
+            // saved at once: leaving the game from inside the menu (the PSP's HOME button, a power-off) used to lose the change
+            fio.save_config(SharedData::get_instance()->game_config);
         }
         graphLib.clear_area(config_text_pos.x-1, config_text_pos.y-1, RES_W,  180, CONFIG_BGCOLOR_R, CONFIG_BGCOLOR_G, CONFIG_BGCOLOR_B);
     }

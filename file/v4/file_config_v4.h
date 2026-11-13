@@ -46,7 +46,7 @@ namespace format_v4 {
         Sint8 android_use_mod_music = 0;
         Sint8 scale_int = 0;
         Sint8 sdl_version = 0;
-        Sint8 CONFIG_PLACEHOLDER_005 = 0;
+        Sint8 show_fps = 0;                                 // 1 = the FPS counter is shown (options > performance); it used to be an unused placeholder, so old files read 0
         Sint8 CONFIG_PLACEHOLDER_006 = 0;
         Sint8 CONFIG_PLACEHOLDER_007 = 0;
         Sint8 CONFIG_PLACEHOLDER_008 = 0;
@@ -444,7 +444,7 @@ namespace format_v4 {
             android_use_mod_music = 0;
             scale_int = 0;
             sdl_version = SDL_MAJOR_VERSION;
-            CONFIG_PLACEHOLDER_005 = 0;
+            show_fps = 0;
             CONFIG_PLACEHOLDER_006 = 0;
             CONFIG_PLACEHOLDER_007 = 0;
             CONFIG_PLACEHOLDER_008 = 0;
@@ -489,7 +489,7 @@ namespace format_v4 {
             android_use_mod_music = 0;
             scale_int = 0;
             sdl_version = SDL_MAJOR_VERSION;
-            CONFIG_PLACEHOLDER_005 = 0;
+            show_fps = 0;
             CONFIG_PLACEHOLDER_006 = 0;
             CONFIG_PLACEHOLDER_007 = 0;
             CONFIG_PLACEHOLDER_008 = 0;
