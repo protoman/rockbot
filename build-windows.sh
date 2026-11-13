@@ -84,9 +84,9 @@ CMAKE_BUILD_DIR="${SCRIPT_DIR}/res/windows-${ARCH}-sdl${USE_SDL_VERSION}"
 DLL_DIR="${SCRIPT_DIR}/res/windows-dlls-${ARCH}-sdl${USE_SDL_VERSION}"
 
 # Pinned upstream releases (official *-mingw.tar.gz from libsdl-org).
-SDL2_VERSION="2.32.8"
-SDL2_IMAGE_VERSION="2.8.8"
-SDL2_MIXER_VERSION="2.8.1"
+SDL2_VERSION="2.32.10"
+SDL2_IMAGE_VERSION="2.8.12"
+SDL2_MIXER_VERSION="2.8.2"
 SDL2_TTF_VERSION="2.24.0"
 SDL2_GFX_VERSION="1.0.4"
 
@@ -255,14 +255,22 @@ install_sdl3_stack() {
 }
 
 echo "📁 Preparing MinGW SDL${USE_SDL_VERSION} dependencies in ${DEPS_PREFIX}..."
-if [[ ! -f "$DEPS_PREFIX/.rockbot_sdl${USE_SDL_VERSION}_ready_v2" ]]; then
+# The "ready" stamp names the pinned versions: changing a pin above reinstalls the dependencies (before, an existing folder was
+# reused whatever the pins said, so a version bump silently built against the old libraries).
+if [[ "$USE_SDL_VERSION" == "3" ]]; then
+    DEPS_STAMP="sdl3_${SDL3_VERSION}_${SDL3_IMAGE_VERSION}_${SDL3_MIXER_VERSION}_${SDL3_TTF_VERSION}"
+else
+    DEPS_STAMP="sdl2_${SDL2_VERSION}_${SDL2_IMAGE_VERSION}_${SDL2_MIXER_VERSION}_${SDL2_TTF_VERSION}_${SDL2_GFX_VERSION}"
+fi
+DEPS_STAMP_FILE="$DEPS_PREFIX/.rockbot_ready_${DEPS_STAMP}"
+if [[ ! -f "$DEPS_STAMP_FILE" ]]; then
     rm -rf "$DEPS_PREFIX"
     mkdir -p "$DEPS_PREFIX"
     case "$USE_SDL_VERSION" in
         3) install_sdl3_stack ;;
         *) install_sdl2_stack ;;
     esac
-    touch "$DEPS_PREFIX/.rockbot_sdl${USE_SDL_VERSION}_ready_v2"
+    touch "$DEPS_STAMP_FILE"
 else
     echo "📦 Reusing existing SDL prefix: $DEPS_PREFIX"
 fi
