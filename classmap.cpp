@@ -200,10 +200,6 @@ void classMap::loadMap()
     init_animated_tiles();
 
 
-#if defined(HANDHELD) // portable consoles aren't strong enough for two dynamic backgrounds
-GameMediator::get_instance()->map_data[number].backgrounds[0].speed = 0;
-#endif
-
 }
 
 
@@ -618,8 +614,8 @@ void classMap::draw_dynamic_backgrounds()
 
     float bg1_speed = (float)GameMediator::get_instance()->map_data[number].backgrounds[0].speed/10 * SharedData::get_instance()->get_movement_multiplier();
     int bg1_scroll_mode = GameMediator::get_instance()->map_data[number].backgrounds[0].auto_scroll;
-    // dynamic background won't work in low-end graphics more
-    if (SharedData::get_instance()->game_config.graphics_performance_mode != PERFORMANCE_MODE_LOW) {
+    // the scrolling background is a high-performance feature: it stays still in the low and medium modes (the user chooses, on every platform)
+    if (SharedData::get_instance()->game_config.graphics_performance_mode == PERFORMANCE_MODE_HIGH) {
         if (bg1_scroll_mode == BG_SCROLL_MODE_LEFT) {
             bg_scroll.x -= bg1_speed;
             adjust_dynamic_background_position();

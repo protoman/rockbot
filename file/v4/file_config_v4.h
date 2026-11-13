@@ -435,6 +435,8 @@ namespace format_v4 {
             playstation2_video_mode = 0;
 #ifdef PSP
             graphics_performance_mode = PERFORMANCE_MODE_LOW; // room effects (rain, storm, lighting...) make the PSP too slow
+#elif defined(HANDHELD)
+            graphics_performance_mode = PERFORMANCE_MODE_NORMAL; // Dingux, PocketGo, Pandora: translucent foreground yes, moving background no
 #else
             graphics_performance_mode = PERFORMANCE_MODE_HIGH;
 #endif
