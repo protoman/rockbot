@@ -23,6 +23,11 @@ using namespace std;
 #ifdef PSP
 #include "ports/psp/psp_platform.h"
 #endif
+#ifdef PSP
+#define ROCKBOT_PHASE(id) psp_platform::PhaseTimer rockbot_phase_timer(psp_platform::id)
+#else
+#define ROCKBOT_PHASE(id) ((void)0)
+#endif
 
 extern string FILEPATH;
 extern graphicsLib graphLib;
@@ -205,32 +210,45 @@ void classMap::loadMap()
 
 void classMap::show_map()
 {
-    draw_dynamic_backgrounds();
+    {
+        ROCKBOT_PHASE(PHASE_BG);
+        draw_dynamic_backgrounds();
+    }
     if (get_map_gfx_mode() == SCREEN_GFX_MODE_BACKGROUND) {
         draw_lib.show_gfx();
     }
     // TODO: optimization, build a list of visible enemies and one for ghost and other for non-ghost,
     // and use those instead in the show-loop
-    show_ghost_npcs();
+    {
+        ROCKBOT_PHASE(PHASE_SPRITES);
+        show_ghost_npcs();
+    }
 
     // redraw screen if scroll changed significantly or map was not drawn yet
     int scroll_diff = _show_map_pos_x == -1 ? TILESIZE + 1 : abs(_show_map_pos_x - scroll.x);
     if (scroll_diff > TILESIZE) {
+        ROCKBOT_PHASE(PHASE_TILES);
         draw_map_tiles();
     // use memory screen
     }
-    int diff_scroll_x = scroll.x - _show_map_pos_x;
-    graphLib.copyArea(st_rectangle(diff_scroll_x+TILESIZE, 0, RES_W, RES_H), st_position(0, 0), &map_screen, &graphLib.gameScreen);
+    {
+        ROCKBOT_PHASE(PHASE_MAPCOPY);
+        int diff_scroll_x = scroll.x - _show_map_pos_x;
+        graphLib.copyArea(st_rectangle(diff_scroll_x+TILESIZE, 0, RES_W, RES_H), st_position(0, 0), &map_screen, &graphLib.gameScreen);
 
-    // draw animated tiles
-    draw_animated_tiles(graphLib.gameScreen);
+        // draw animated tiles
+        draw_animated_tiles(graphLib.gameScreen);
+    }
 
     if (get_map_gfx_mode() == SCREEN_GFX_MODE_FULLMAP) {
         draw_lib.show_gfx();
     }
 
-    show_objects();
-    show_npcs();
+    {
+        ROCKBOT_PHASE(PHASE_SPRITES);
+        show_objects();
+        show_npcs();
+    }
 
 }
 
@@ -688,6 +706,7 @@ void classMap::draw_static_background()
 
 void classMap::draw_foreground_layer(int scroll_x, int scroll_y)
 {
+    ROCKBOT_PHASE(PHASE_FG);
 
     if (strlen(GameMediator::get_instance()->map_data[number].backgrounds[1].filename) > 0) {
         float foreground_speed = (float)GameMediator::get_instance()->map_data[number].backgrounds[1].speed/10 * SharedData::get_instance()->get_movement_multiplier();
@@ -1422,7 +1441,11 @@ void classMap::update_foreground_alpha()
     if (wanted == fg_alpha_applied) {
         return;
     }
+    const bool first_time = (fg_alpha_applied == -1);
     fg_alpha_applied = wanted;
+    if (first_time && wanted == 255) {
+        return; // opaque from the start (low mode): leave the image as loaded, a plain colour-keyed copy (setting alpha 255 made the PSP draw the key colour)
+    }
     draw_lib.set_dynamic_bg_alpha(GameMediator::get_instance()->map_data[number].backgrounds[1].filename, wanted);
 #ifdef PSP
     psp_platform::log("foreground layer: performance mode %d, map gfx %d%% -> alpha %d", mode, gfx, wanted);
