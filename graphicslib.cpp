@@ -123,8 +123,11 @@ graphicsLib::~graphicsLib()
 }
 
 
+static void text_cache_clear();
+
 bool graphicsLib::initGraphics()
 {
+    text_cache_clear(); // the fonts are (re)loaded below: nothing rendered with the old ones may stay
 	string filename;
     _video_filter = SharedData::get_instance()->game_config.video_filter;
     fflush(stdout);
@@ -318,6 +321,12 @@ void graphicsLib::updateScreen()
     if (replay::enabled()) { // test replay: presenting the screen takes time (screens that wait for a button rely on it)
         replay::advance(4);
     }
+    if (replay::enabled()) { // ROCKBOT_FRAME_DUMP: save the picture about to be presented (tests/replay/compare_frames.sh)
+        const char *dump_file = replay::frame_dump_path();
+        if (dump_file != NULL) {
+            SDL_SaveBMP(game_screen, dump_file);
+        }
+    }
 
     if (_show_stars == true) {
         anim_stars(); /// @TODO - move to draw class
@@ -353,9 +362,27 @@ void graphicsLib::updateScreen()
         dest_rect.x = (game_screen_scaled->w - dest_rect.w) / 2;
         dest_rect.y = (game_screen_scaled->h - dest_rect.h) / 2;
         const unsigned long long t_fill = ps3_platform::timebase();
-        SDL_FillRect(game_screen_scaled, NULL, SDLL_MapRGB(game_screen_scaled, 0, 0, 0));
-        const unsigned long long t_stretch = ps3_platform::timebase();
-        SDLL_SoftStretch(game_screen, &origin_rect, game_screen_scaled, &dest_rect);
+        unsigned long long t_stretch = 0;
+        if (dest_rect.x >= 0 && dest_rect.y >= 0 && dest_rect.x + dest_rect.w <= game_screen_scaled->w && dest_rect.y + dest_rect.h <= game_screen_scaled->h) {
+            // black only around the enlarged picture (the picture itself covers the rest), then the enlargement in integer code
+            const Uint32 black = SDLL_MapRGB(game_screen_scaled, 0, 0, 0);
+            SDL_Rect left = {0, 0, (Uint16)dest_rect.x, (Uint16)game_screen_scaled->h};
+            SDL_Rect right = {(Sint16)(dest_rect.x + dest_rect.w), 0, (Uint16)(game_screen_scaled->w - dest_rect.x - dest_rect.w), (Uint16)game_screen_scaled->h};
+            SDL_Rect top = {(Sint16)dest_rect.x, 0, (Uint16)dest_rect.w, (Uint16)dest_rect.y};
+            SDL_Rect bottom = {(Sint16)dest_rect.x, (Sint16)(dest_rect.y + dest_rect.h), (Uint16)dest_rect.w, (Uint16)(game_screen_scaled->h - dest_rect.y - dest_rect.h)};
+            if (left.w > 0) { SDL_FillRect(game_screen_scaled, &left, black); }
+            if (right.w > 0) { SDL_FillRect(game_screen_scaled, &right, black); }
+            if (top.h > 0) { SDL_FillRect(game_screen_scaled, &top, black); }
+            if (bottom.h > 0) { SDL_FillRect(game_screen_scaled, &bottom, black); }
+            t_stretch = ps3_platform::timebase();
+            if (SDLL_ScaleInteger(game_screen, RES_W, RES_H, game_screen_scaled, dest_rect.x, dest_rect.y, scale) == false) {
+                SDLL_SoftStretch(game_screen, &origin_rect, game_screen_scaled, &dest_rect);
+            }
+        } else {
+            SDL_FillRect(game_screen_scaled, NULL, SDLL_MapRGB(game_screen_scaled, 0, 0, 0));
+            t_stretch = ps3_platform::timebase();
+            SDLL_SoftStretch(game_screen, &origin_rect, game_screen_scaled, &dest_rect);
+        }
         ps3_platform::perf_note(ps3_platform::PERF_FILL, t_stretch - t_fill);
         ps3_platform::perf_note(ps3_platform::PERF_STRETCH, ps3_platform::timebase() - t_stretch);
     }
@@ -388,7 +415,9 @@ void graphicsLib::updateScreen()
         Uint16 scalex_int = RES_W*scale_int;
         Uint16 scaley_int = RES_H*scale_int;
         SDL_Rect dest_rect = {0, 0, scalex_int, scaley_int};
-        SDLL_SoftStretch(game_screen, &origin_rect, game_screen_scaled, &dest_rect);
+        if (SDLL_ScaleInteger(game_screen, RES_W, RES_H, game_screen_scaled, 0, 0, scale_int) == false) {
+            SDLL_SoftStretch(game_screen, &origin_rect, game_screen_scaled, &dest_rect);
+        }
     } else {
         copySDLArea(st_rectangle(0, 0, RES_W, RES_H), st_position(0, 0), game_screen, game_screen_scaled, true);
     }
@@ -1273,6 +1302,49 @@ void graphicsLib::draw_centered_text(short y, const std::string &text, graphicsL
     render_text(0, y, text, temp_font_color, true);
 }
 
+// ---- cache of rendered strings -------------------------------------------------------------------------------------------------
+// Every string used to be rendered by SDL_ttf twice (outline and fill), converted to the screen format, blitted and freed, at every
+// call, also in a menu that draws the same twenty lines in every frame. The converted surfaces are kept now, per text and colour
+// (least recently used ones go first). The cache is dropped when the screen surface changes (the surfaces are in its format); set
+// ROCKBOT_NO_TEXT_CACHE=1 in the environment (desktop) to compare pictures with and without it.
+struct text_cache_entry {
+    SDL_Surface *outline;   // NULL when the platform draws no outline or it could not be made
+    SDL_Surface *fill;
+    unsigned long used;
+};
+
+#if defined(PSP) || defined(DINGUX) || defined(POCKETGO) || defined(PLAYSTATION2)
+static const size_t TEXT_CACHE_MAX = 32;
+#else
+static const size_t TEXT_CACHE_MAX = 96;
+#endif
+static std::map<std::string, text_cache_entry> g_text_cache;
+static unsigned long g_text_cache_tick = 0;
+static SDL_Surface *g_text_cache_screen = NULL;
+
+static void text_cache_clear()
+{
+    for (std::map<std::string, text_cache_entry>::iterator it = g_text_cache.begin(); it != g_text_cache.end(); ++it) {
+        if (it->second.outline != NULL) {
+            SDLL_FreeSurface(it->second.outline);
+        }
+        if (it->second.fill != NULL) {
+            SDLL_FreeSurface(it->second.fill);
+        }
+    }
+    g_text_cache.clear();
+}
+
+static bool text_cache_disabled()
+{
+    static int cached = -1;
+    if (cached < 0) {
+        const char *v = getenv("ROCKBOT_NO_TEXT_CACHE");
+        cached = (v != NULL && v[0] != 0 && v[0] != '0') ? 1 : 0;
+    }
+    return cached == 1;
+}
+
 void graphicsLib::render_text(short x, short y, const std::string &text, st_color color, bool centered)
 {
     SDL_Color font_color = {
@@ -1296,68 +1368,145 @@ void graphicsLib::render_text(short x, short y, const std::string &text, st_colo
         // handle error
     }
 
+    const bool use_cache = !text_cache_disabled() && game_screen != NULL;
+    if (use_cache && g_text_cache_screen != game_screen) {
+        text_cache_clear(); // the cached surfaces are in the format of another screen
+        g_text_cache_screen = game_screen;
+    }
+    std::string key;
+    std::map<std::string, text_cache_entry>::iterator found = g_text_cache.end();
+    if (use_cache) {
+        key.reserve(text.size() + 4);
+        key.push_back((char)color.r);
+        key.push_back((char)color.g);
+        key.push_back((char)color.b);
+        key.push_back('|');
+        key += text;
+        found = g_text_cache.find(key);
+        if (found != g_text_cache.end()) {
+            found->second.used = ++g_text_cache_tick;
+        }
+    }
+
+    SDL_Surface *outline_surface = NULL;
+    SDL_Surface *fill_surface = NULL;
+    bool from_cache = (found != g_text_cache.end());
+    if (from_cache) {
+        outline_surface = found->second.outline;
+        fill_surface = found->second.fill;
+    } else {
 #if !defined(DINGUX) && !defined(PSP) && !defined(POCKETGO)
-    if (outline_font) {
-        SDL_Color black = {0, 0, 0, 255};
-        SDL_Surface* text_outlineSF = SDLL_TTF_RenderUTF8_Solid(outline_font, text.c_str(), black);
+        if (outline_font) {
+            SDL_Color black = {0, 0, 0, 255};
+            SDL_Surface* text_outlineSF = SDLL_TTF_RenderUTF8_Solid(outline_font, text.c_str(), black);
 
-        if (text_outlineSF) {
-            SDL_Surface* text_outlineSF_format = SDLL_DisplayFormat(text_outlineSF);
-            SDLL_FreeSurface(text_outlineSF);
-
-            if (text_outlineSF_format) {
-                if (centered == true && text.size() > 0) {
-                    text_pos.x = RES_W/2 - text_outlineSF_format->w/2;
-                }
-                SDLL_BlitSurface(text_outlineSF_format, 0, game_screen, &text_pos);
-                SDLL_FreeSurface(text_outlineSF_format);
+            if (text_outlineSF) {
+                outline_surface = SDLL_DisplayFormat(text_outlineSF);
+                SDLL_FreeSurface(text_outlineSF);
             }
         }
+#endif
+
+#ifdef PSP
+        SDL_Surface* textSF = psp_platform::render_utf8_text(font, text.c_str(), font_color);
+#else
+        SDL_Surface* textSF = SDLL_TTF_RenderUTF8_Solid(font, text.c_str(), font_color);
+#endif
+        if (!textSF) {
+            printf("ERROR: TTF render failed for '%s': %s\n", text.c_str(), SDLL_TTF_GetError());
+            fflush(stdout);
+            if (outline_surface != NULL) { // the outline was already drawn before the fill failed in the old code too
+                if (centered == true && text.size() > 0) {
+                    text_pos.x = RES_W/2 - outline_surface->w/2;
+                }
+                SDLL_BlitSurface(outline_surface, 0, game_screen, &text_pos);
+                SDLL_FreeSurface(outline_surface);
+            }
+            return;
+        }
+        if (textSF->w <= 0 || textSF->h <= 0) {
+            static int zero_w_logs = 0;
+            if (zero_w_logs < 5) {
+                printf("ERROR: TTF surface zero size for '%s' (w=%d h=%d err='%s')\n",
+                       text.c_str(), textSF->w, textSF->h, SDLL_TTF_GetError());
+                fflush(stdout);
+                zero_w_logs++;
+            }
+            SDLL_FreeSurface(textSF);
+            if (outline_surface != NULL) {
+                if (centered == true && text.size() > 0) {
+                    text_pos.x = RES_W/2 - outline_surface->w/2;
+                }
+                SDLL_BlitSurface(outline_surface, 0, game_screen, &text_pos);
+                SDLL_FreeSurface(outline_surface);
+            }
+            return;
+        }
+
+#ifdef PSP
+        fill_surface = psp_platform::format_text_for_blit(textSF);
+#else
+        fill_surface = SDLL_DisplayFormat(textSF);
+        SDLL_FreeSurface(textSF);
+#endif
+        if (!fill_surface) {
+            if (outline_surface != NULL) {
+                if (centered == true && text.size() > 0) {
+                    text_pos.x = RES_W/2 - outline_surface->w/2;
+                }
+                SDLL_BlitSurface(outline_surface, 0, game_screen, &text_pos);
+                SDLL_FreeSurface(outline_surface);
+            }
+            return;
+        }
+
+        if (use_cache) { // keep both surfaces, making room first
+            while (g_text_cache.size() >= TEXT_CACHE_MAX) {
+                std::map<std::string, text_cache_entry>::iterator oldest = g_text_cache.begin();
+                for (std::map<std::string, text_cache_entry>::iterator it = g_text_cache.begin(); it != g_text_cache.end(); ++it) {
+                    if (it->second.used < oldest->second.used) {
+                        oldest = it;
+                    }
+                }
+                if (oldest->second.outline != NULL) {
+                    SDLL_FreeSurface(oldest->second.outline);
+                }
+                if (oldest->second.fill != NULL) {
+                    SDLL_FreeSurface(oldest->second.fill);
+                }
+                g_text_cache.erase(oldest);
+            }
+            text_cache_entry entry;
+            entry.outline = outline_surface;
+            entry.fill = fill_surface;
+            entry.used = ++g_text_cache_tick;
+            g_text_cache[key] = entry;
+            from_cache = true; // from now on the cache owns both surfaces
+        }
+    }
+
+    // the outline first, the text over it (the outline is centred on its own width, as before)
+    if (outline_surface != NULL) {
+        if (centered == true && text.size() > 0) {
+            text_pos.x = RES_W/2 - outline_surface->w/2;
+        }
+        SDLL_BlitSurface(outline_surface, 0, game_screen, &text_pos);
     }
     text_pos.x = x;
     text_pos.y = y;
     text_pos.w = 0;
     text_pos.h = 0;
-#endif
-
-#ifdef PSP
-    SDL_Surface* textSF = psp_platform::render_utf8_text(font, text.c_str(), font_color);
-#else
-    SDL_Surface* textSF = SDLL_TTF_RenderUTF8_Solid(font, text.c_str(), font_color);
-#endif
-    if (!textSF) {
-        printf("ERROR: TTF render failed for '%s': %s\n", text.c_str(), SDLL_TTF_GetError());
-        fflush(stdout);
-        return;
-    }
-    if (textSF->w <= 0 || textSF->h <= 0) {
-        static int zero_w_logs = 0;
-        if (zero_w_logs < 5) {
-            printf("ERROR: TTF surface zero size for '%s' (w=%d h=%d err='%s')\n",
-                   text.c_str(), textSF->w, textSF->h, SDLL_TTF_GetError());
-            fflush(stdout);
-            zero_w_logs++;
-        }
-        SDLL_FreeSurface(textSF);
-        return;
-    }
     if (centered == true && text.size() > 0) {
-        text_pos.x = RES_W/2 - textSF->w/2;
+        text_pos.x = RES_W/2 - fill_surface->w/2;
     }
+    SDLL_BlitSurface(fill_surface, 0, game_screen, &text_pos);
 
-#ifdef PSP
-    SDL_Surface* textSF_format = psp_platform::format_text_for_blit(textSF);
-#else
-    SDL_Surface* textSF_format = SDLL_DisplayFormat(textSF);
-    SDLL_FreeSurface(textSF);
-#endif
-
-    if (!textSF_format) {
-        return;
+    if (from_cache == false) { // not cached: free them as before
+        if (outline_surface != NULL) {
+            SDLL_FreeSurface(outline_surface);
+        }
+        SDLL_FreeSurface(fill_surface);
     }
-
-    SDLL_BlitSurface(textSF_format, 0, game_screen, &text_pos);
-    SDLL_FreeSurface(textSF_format);
 }
 
 

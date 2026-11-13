@@ -220,6 +220,53 @@ void trace(const char *format, ...)
     va_end(args);
 }
 
+
+// ---- screen dumps (ROCKBOT_FRAME_DUMP=<dir>@<ms>,<ms>,...) ----------------------------------------------------------------
+static std::vector<unsigned long> g_dump_times;
+static size_t g_dump_next = 0;
+static std::string g_dump_dir;
+static std::string g_dump_path;
+static bool g_dump_parsed = false;
+
+const char *frame_dump_path()
+{
+    if (g_enabled == false) {
+        return NULL;
+    }
+    if (g_dump_parsed == false) {
+        g_dump_parsed = true;
+        const char *env = getenv("ROCKBOT_FRAME_DUMP");
+        if (env != NULL) {
+            std::string spec(env);
+            const size_t at = spec.find('@');
+            if (at != std::string::npos) {
+                g_dump_dir = spec.substr(0, at);
+                std::string list = spec.substr(at + 1);
+                size_t pos = 0;
+                while (pos < list.size()) {
+                    const size_t comma = list.find(',', pos);
+                    const std::string item = list.substr(pos, comma == std::string::npos ? std::string::npos : comma - pos);
+                    if (item.size() > 0) {
+                        g_dump_times.push_back(strtoul(item.c_str(), NULL, 10));
+                    }
+                    if (comma == std::string::npos) {
+                        break;
+                    }
+                    pos = comma + 1;
+                }
+            }
+        }
+    }
+    if (g_dump_next >= g_dump_times.size() || g_now < g_dump_times[g_dump_next]) {
+        return NULL;
+    }
+    char name[64];
+    snprintf(name, sizeof(name), "/frame_%lu.bmp", g_dump_times[g_dump_next]);
+    g_dump_path = g_dump_dir + name;
+    g_dump_next++;
+    return g_dump_path.c_str();
+}
+
 } // namespace replay
 
 #endif // PC && !WIN32

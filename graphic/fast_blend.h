@@ -123,6 +123,49 @@ inline void blend32_row(uint32_t *dst, const uint32_t *src, int count, uint32_t 
     }
 }
 
+// ---- nearest-neighbour enlargement by a whole factor (the final 320x240 -> 960x720 of the PS3, the PC window scale) ----------------------
+// Same result as SDL_SoftStretch / SDL_BlitScaled with nearest neighbour (source pixel = destination pixel / factor), for 16- and 32-bit
+// pixels: the first output row of each source row is written pixel by pixel, the other rows of the group are copies of it. Only for a
+// destination rectangle that lies inside the destination image (the caller falls back to SDL otherwise).
+inline bool scale_nearest_int(const uint8_t *src, int src_pitch, int src_w, int src_h, int bytes_per_pixel,
+                              uint8_t *dst, int dst_pitch, int dst_w, int dst_h, int dst_x, int dst_y, int factor)
+{
+    if (factor < 1 || (bytes_per_pixel != 2 && bytes_per_pixel != 4) || dst_x < 0 || dst_y < 0
+        || dst_x + src_w * factor > dst_w || dst_y + src_h * factor > dst_h) {
+        return false;
+    }
+    const size_t row_bytes = (size_t)src_w * factor * bytes_per_pixel;
+    for (int y = 0; y < src_h; y++) {
+        uint8_t *out = dst + (size_t)(dst_y + y * factor) * dst_pitch + (size_t)dst_x * bytes_per_pixel;
+        if (bytes_per_pixel == 2) {
+            const uint16_t *in = (const uint16_t *)(src + (size_t)y * src_pitch);
+            uint16_t *o = (uint16_t *)out;
+            for (int x = 0; x < src_w; x++) {
+                const uint16_t p = in[x];
+                for (int k = 0; k < factor; k++) {
+                    *o++ = p;
+                }
+            }
+        } else {
+            const uint32_t *in = (const uint32_t *)(src + (size_t)y * src_pitch);
+            uint32_t *o = (uint32_t *)out;
+            for (int x = 0; x < src_w; x++) {
+                const uint32_t p = in[x];
+                for (int k = 0; k < factor; k++) {
+                    *o++ = p;
+                }
+            }
+        }
+        for (int k = 1; k < factor; k++) {
+            uint8_t *copy = out + (size_t)k * dst_pitch;
+            for (size_t i = 0; i < row_bytes; i++) {
+                copy[i] = out[i];
+            }
+        }
+    }
+    return true;
+}
+
 // Geometry of SDL_BlitSurface: the part of the source to read (srcrect, or the whole surface), clipped to the source, then to the
 // destination's clip rectangle. Returns false when nothing is left to draw. Same rules as SDL 1.2's SDL_UpperBlit.
 struct BlitArea {

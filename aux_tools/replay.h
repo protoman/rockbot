@@ -7,6 +7,8 @@
  * ROCKBOT_REPLAY=<script>   run with a virtual clock (no sleeping, time only moves when the game "waits") and feed
  *                           the buttons from the script
  * ROCKBOT_TRACE=<file>      write one line per game frame with the state of the player and the enemies
+ * ROCKBOT_FRAME_DUMP=<dir>@<ms>,<ms>,...   save the screen as <dir>/frame_<ms>.bmp the first time it is presented at or after each
+ *                           virtual time (to compare pictures of two builds pixel by pixel: tests/replay/compare_frames.sh)
  *
  * Script: one line per change, "<ms> <token> [<token> ...]". Tokens: +NAME press, -NAME release (NAME is UP DOWN LEFT
  * RIGHT JUMP ATTACK DASH SHIELD L R START), "END" finishes the run (flushes the trace and exits). '#' starts a comment.
@@ -26,6 +28,7 @@ namespace replay {
     int held(int button);                // -1: the script never touched it, 0: released, 1: pressed
     bool tracing();
     void trace(const char *format, ...); // one line in the trace file
+    const char *frame_dump_path();       // a file name when the screen must be saved now (see ROCKBOT_FRAME_DUMP), else NULL
 }
 
 #else
@@ -38,6 +41,7 @@ namespace replay {
     inline int held(int) { return -1; }
     inline bool tracing() { return false; }
     inline void trace(const char *, ...) {}
+    inline const char *frame_dump_path() { return 0; }
 }
 
 #endif

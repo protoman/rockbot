@@ -47,3 +47,18 @@ every projectile type of the game for up to 200 steps (both directions, with an 
 * `ROCKBOT_REPLAY_ABILITIES=jump|dash|jump,dash`: gives every player double jump and/or air dash.
 * `coil_check.sh <binary> [game]`: lands on the frog coil and checks that the jump rises about 110 px (a regular jump rises about 55);
   the old code printed `FAIL ... 59 px`.
+
+## Pictures
+
+`ROCKBOT_FRAME_DUMP=<dir>@<ms>,<ms>,...` saves the screen as `<dir>/frame_<ms>.bmp` the first time it is presented at or after each
+virtual time. `compare_frames.sh` runs the same replay twice (two binaries, or one binary with an environment switch for the second run)
+and compares the pictures pixel by pixel:
+
+```
+tests/replay/compare_frames.sh build/rockbot_linux build/rockbot_linux tests/replay/mixed.replay Rockbot2 3 "3000,9000,20000" ROCKBOT_NO_FAST_ALPHA=1
+tests/replay/compare_frames.sh build/rockbot_linux build/rockbot_linux tests/replay/mixed.replay Rockbot2 1 "500,3000,25500" ROCKBOT_NO_TEXT_CACHE=1
+```
+
+`ROCKBOT_NO_FAST_ALPHA=1` turns off the hand-written colour key + alpha blit (graphic/sdl2_fast_alpha.h, sdl3_fast_alpha.h) and
+`ROCKBOT_NO_TEXT_CACHE=1` the cache of rendered strings, so each can be compared with the plain SDL way. Differences of one level per
+channel are expected for the alpha blit (5-bit/8-bit rounding); the text cache must give identical pictures.

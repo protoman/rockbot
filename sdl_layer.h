@@ -178,6 +178,9 @@ SDL_Surface *SDLL_SetVideoMode(int width, int height, int bpp, Uint32 flags);
  * @brief Performs a fast stretch blit.
  */
 int SDLL_SoftStretch(SDL_Surface *src, SDL_Rect *srcrect, SDL_Surface *dst, SDL_Rect *dstrect);
+// Enlarges the top-left src_w x src_h part of src by a whole factor (nearest neighbour, the same pixels as SDLL_SoftStretch) into dst at (dst_x, dst_y),
+// in plain integer code (graphic/fast_blend.h). false = not applicable (different pixel formats, not 16/32 bit, rectangle outside dst): use SDLL_SoftStretch.
+bool SDLL_ScaleInteger(SDL_Surface *src, int src_w, int src_h, SDL_Surface *dst, int dst_x, int dst_y, int factor);
 
 /**
  * @brief Converts a surface to the display format.

@@ -16,9 +16,7 @@
 #include <string>
 #include <map>
 #include <cstdio>
-#ifdef PS3
 #include "graphic/fast_blend.h"
-#endif
 // The SDL2 builds: colour key + alpha blits with 32-bit surfaces, see graphic/sdl2_fast_alpha.h. SDL2 has no fast path for that
 // combination (it ignores RLE for it), and a profile of the game on a PC showed 77 % of the instructions of a stage going into one such
 // blit (the translucent foreground). The code checks itself on the device and falls back to SDL when anything is not as expected.
@@ -116,6 +114,19 @@ int SDLL_SoftStretch(SDL_Surface *src, SDL_Rect *srcrect,
 					 SDL_Surface *dst, SDL_Rect *dstrect)
 {
 	return SDL_BlitSurfaceScaled(src, srcrect, dst, dstrect, SDL_SCALEMODE_NEAREST);
+}
+
+bool SDLL_ScaleInteger(SDL_Surface *src, int src_w, int src_h, SDL_Surface *dst, int dst_x, int dst_y, int factor)
+{
+	if (src == NULL || dst == NULL || src->format != dst->format || src_w > src->w || src_h > src->h || SDL_SurfaceHasRLE(src) || SDL_SurfaceHasRLE(dst)) {
+		return false;
+	}
+	const SDL_PixelFormatDetails *details = SDL_GetPixelFormatDetails(dst->format);
+	if (details == NULL) {
+		return false;
+	}
+	return fast_blend::scale_nearest_int((const uint8_t *)src->pixels, src->pitch, src_w, src_h, details->bytes_per_pixel,
+										 (uint8_t *)dst->pixels, dst->pitch, dst->w, dst->h, dst_x, dst_y, factor);
 }
 
 SDL_Surface *SDLL_DisplayFormat(SDL_Surface *surface)
@@ -661,6 +672,16 @@ int SDLL_SoftStretch(SDL_Surface *src, SDL_Rect *srcrect,
 	return SDL_BlitScaled(src, srcrect, dst, dstrect);
 }
 
+bool SDLL_ScaleInteger(SDL_Surface *src, int src_w, int src_h, SDL_Surface *dst, int dst_x, int dst_y, int factor)
+{
+	if (src == NULL || dst == NULL || src->format->format != dst->format->format || src_w > src->w || src_h > src->h
+		|| (src->flags & SDL_RLEACCEL) != 0 || (dst->flags & SDL_RLEACCEL) != 0) {
+		return false;
+	}
+	return fast_blend::scale_nearest_int((const uint8_t *)src->pixels, src->pitch, src_w, src_h, dst->format->BytesPerPixel,
+										 (uint8_t *)dst->pixels, dst->pitch, dst->w, dst->h, dst_x, dst_y, factor);
+}
+
 SDL_Surface *SDLL_DisplayFormat(SDL_Surface *surface)
 {
 #ifdef PSP
@@ -1147,6 +1168,22 @@ int SDLL_SoftStretch(SDL_Surface *src, SDL_Rect *srcrect,
 					 SDL_Surface *dst, SDL_Rect *dstrect)
 {
 	return SDL_SoftStretch(src, srcrect, dst, dstrect);
+}
+
+bool SDLL_ScaleInteger(SDL_Surface *src, int src_w, int src_h, SDL_Surface *dst, int dst_x, int dst_y, int factor)
+{
+	if (src == NULL || dst == NULL || src->format->BitsPerPixel != dst->format->BitsPerPixel || src->format->Rmask != dst->format->Rmask
+		|| src->format->Gmask != dst->format->Gmask || src->format->Bmask != dst->format->Bmask || src_w > src->w || src_h > src->h
+		|| (src->flags & SDL_RLEACCEL) != 0 || (dst->flags & SDL_RLEACCEL) != 0) {
+		return false;
+	}
+	if (SDL_MUSTLOCK(src)) { SDL_LockSurface(src); }
+	if (SDL_MUSTLOCK(dst)) { SDL_LockSurface(dst); }
+	const bool done = fast_blend::scale_nearest_int((const uint8_t *)src->pixels, src->pitch, src_w, src_h, dst->format->BytesPerPixel,
+													(uint8_t *)dst->pixels, dst->pitch, dst->w, dst->h, dst_x, dst_y, factor);
+	if (SDL_MUSTLOCK(dst)) { SDL_UnlockSurface(dst); }
+	if (SDL_MUSTLOCK(src)) { SDL_UnlockSurface(src); }
+	return done;
 }
 
 SDL_Surface *SDLL_DisplayFormat(SDL_Surface *surface)
