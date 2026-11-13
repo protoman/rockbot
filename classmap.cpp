@@ -713,6 +713,8 @@ void classMap::draw_foreground_layer(int scroll_x, int scroll_y)
             }
         }
 
+        update_foreground_alpha();
+
         int x1 = fg_layer_scroll.x;
         if (x1 > 0) { // moving to right
             x1 = (RES_W - x1) * -1;
@@ -1397,6 +1399,7 @@ bool classMap::value_in_range(int value, int min, int max) const
 
 void classMap::create_dynamic_background_surfaces()
 {
+    fg_alpha_applied = -1;
     std::string bg_filename = std::string(GameMediator::get_instance()->map_data[number].backgrounds[0].filename);
     if (bg_filename.length() > 0) {
         draw_lib.add_dynamic_background(bg_filename, GameMediator::get_instance()->map_data[number].backgrounds[0].auto_scroll, GameMediator::get_instance()->map_data[number].background_color);
@@ -1407,12 +1410,27 @@ void classMap::create_dynamic_background_surfaces()
         // @NOTE: alpha must be the same for three maps if using same image
         if (draw_lib.get_dynamic_foreground(std::string(GameMediator::get_instance()->map_data[number].backgrounds[1].filename)) == NULL) {
             draw_lib.add_dynamic_background(std::string(GameMediator::get_instance()->map_data[number].backgrounds[1].filename), GameMediator::get_instance()->map_data[number].backgrounds[1].auto_scroll, st_color(COLORKEY_R, COLORKEY_G, COLORKEY_B));
-            if (GameMediator::get_instance()->map_data[number].backgrounds[1].gfx != 100 && SharedData::get_instance()->game_config.graphics_performance_mode != PERFORMANCE_MODE_LOW) {
-                int fg_alpha = (255 * GameMediator::get_instance()->map_data[number].backgrounds[1].gfx)/100;
-                draw_lib.set_dynamic_bg_alpha(GameMediator::get_instance()->map_data[number].backgrounds[1].filename, fg_alpha);
-            }
+            // the alpha itself is set by update_foreground_alpha() on every frame, so that it follows the performance mode
         }
     }
+}
+
+// The translucent foreground (clouds, fog) is drawn with the map's alpha unless the performance mode is low. The image is shared by the
+// maps that use it and stays loaded, and the mode can be changed in the menu while playing, so the alpha is checked here on every frame
+// (a cheap compare) instead of being set only when the image is first loaded.
+void classMap::update_foreground_alpha()
+{
+    const int gfx = GameMediator::get_instance()->map_data[number].backgrounds[1].gfx;
+    const int mode = SharedData::get_instance()->game_config.graphics_performance_mode;
+    const int wanted = (gfx != 100 && mode != PERFORMANCE_MODE_LOW) ? (255 * gfx) / 100 : 255;
+    if (wanted == fg_alpha_applied) {
+        return;
+    }
+    fg_alpha_applied = wanted;
+    draw_lib.set_dynamic_bg_alpha(GameMediator::get_instance()->map_data[number].backgrounds[1].filename, wanted);
+#ifdef PSP
+    psp_platform::log("foreground layer: performance mode %d, map gfx %d%% -> alpha %d", mode, gfx, wanted);
+#endif
 }
 
 graphicsLib_gSurface *classMap::get_dynamic_bg()

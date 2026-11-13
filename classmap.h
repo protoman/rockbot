@@ -291,6 +291,8 @@ private:
     bool wall_scroll_lock[MAP_W];
     st_float_position bg_scroll;
     st_float_position fg_layer_scroll;
+    int fg_alpha_applied = -1; // alpha last given to the dynamic foreground image (-1 = none yet); follows the performance mode while playing
+    void update_foreground_alpha();
     graphicsLib_gSurface static_bg;
     st_position static_bg_pos;
     short _platform_leave_counter;
