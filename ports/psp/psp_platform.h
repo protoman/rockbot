@@ -28,6 +28,18 @@ void tick();
 // Profiling of the screen update (microseconds): texture upload, clear+copy, present.
 void flip_timing(unsigned int swap_us, unsigned int upload_us, unsigned int copy_us, unsigned int present_us);
 // Options read at boot from empty marker files next to EBOOT.PBP.
+// Time spent in parts of a frame (microseconds, summed over the 2-second window of the perf line):
+// bg = dynamic background, tiles = redraw of the tile surface, mapcopy = tile surface to screen + animated tiles,
+// sprites = objects and enemies, fg = the foreground layer.
+enum { PHASE_BG, PHASE_TILES, PHASE_MAPCOPY, PHASE_SPRITES, PHASE_FG, PHASE_COUNT };
+void phase_add(int id, unsigned int us);
+unsigned int time_us();
+struct PhaseTimer {
+    int id;
+    unsigned int start;
+    explicit PhaseTimer(int i) : id(i), start(time_us()) {}
+    ~PhaseTimer() { phase_add(id, time_us() - start); }
+};
 bool use_rgb565();   // rgb565.txt: 16-bit screen texture (half the upload, slightly fewer colors)
 void get_filepath(std::string &filepath, int maxpathlen);
 

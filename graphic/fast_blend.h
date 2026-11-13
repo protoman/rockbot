@@ -107,10 +107,9 @@ inline uint32_t blend32_pixel(uint32_t s, uint32_t d, uint32_t a, uint32_t amask
     return out;
 }
 
-// a row of 'count' pixels. keep = bits of the destination word that are not touched (a padding lane of a format without alpha).
-// Pixels whose colour (the word without the alpha lane) equals key_rgb are skipped when use_key is true.
-inline void blend32_row(uint32_t *dst, const uint32_t *src, int count, uint32_t a, uint32_t amask, int ashift,
-                        uint32_t keep, bool use_key, uint32_t key_rgb)
+// Per-pixel reference of blend32_row (kept for the tests: blend32_row must give exactly the same words).
+inline void blend32_row_reference(uint32_t *dst, const uint32_t *src, int count, uint32_t a, uint32_t amask, int ashift,
+                                  uint32_t keep, bool use_key, uint32_t key_rgb)
 {
     const uint32_t rgb = ~amask;
     for (int x = 0; x < count; x++) {
@@ -120,6 +119,39 @@ inline void blend32_row(uint32_t *dst, const uint32_t *src, int count, uint32_t 
         }
         const uint32_t d = dst[x];
         dst[x] = (blend32_pixel(p, d, a, amask, ashift) & ~keep) | (d & keep);
+    }
+}
+
+// a row of 'count' pixels. keep = bits of the destination word that are not touched (a padding lane of a format without alpha).
+// Pixels whose colour (the word without the alpha lane) equals key_rgb are skipped when use_key is true.
+// Same result as blend32_row_reference, with the weights worked out once per row, a tight loop that runs over the stretches of key
+// pixels (the translucent foregrounds are mostly transparent) and the opaque-source-pixel blend written inline (a callgrind profile of the
+// Valkyrie stage had this blit at 43 % of all instructions, about 20 per pixel).
+inline void blend32_row(uint32_t *dst, const uint32_t *src, int count, uint32_t a, uint32_t amask, int ashift,
+                        uint32_t keep, bool use_key, uint32_t key_rgb)
+{
+    const uint32_t rgb = ~amask;
+    const uint32_t m = a + (a >> 7);
+    const uint32_t im = 256 - m;
+    const uint32_t take = ~keep;
+    int x = 0;
+    while (x < count) {
+        const uint32_t p = src[x];
+        if (use_key && (p & rgb) == key_rgb) {
+            do {
+                x++;
+            } while (x < count && (src[x] & rgb) == key_rgb);
+            continue;
+        }
+        const uint32_t d = dst[x];
+        if (amask == 0 || (p & amask) == amask) { // the source pixel is opaque: plain weighted mean of every lane
+            const uint32_t even = (p & 0x00FF00FFu) * m + (d & 0x00FF00FFu) * im;
+            const uint32_t odd = ((p >> 8) & 0x00FF00FFu) * m + ((d >> 8) & 0x00FF00FFu) * im;
+            dst[x] = ((((even >> 8) & 0x00FF00FFu) | (odd & 0xFF00FF00u)) & take) | (d & keep);
+        } else {
+            dst[x] = (blend32_pixel(p, d, a, amask, ashift) & take) | (d & keep);
+        }
+        x++;
     }
 }
 

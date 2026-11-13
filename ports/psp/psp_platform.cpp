@@ -155,6 +155,7 @@ void log_heap(const char *tag)
 
 static u32 g_swap_us = 0, g_upload_us = 0, g_copy_us = 0, g_present_us = 0;
 static volatile u32 g_ticks = 0;
+static u32 g_phase_us[psp_platform::PHASE_COUNT] = {0, 0, 0, 0, 0};
 
 void tick() { g_ticks++; }
 
@@ -183,21 +184,27 @@ void heartbeat()
         const u32 flip_total = g_swap_us + g_upload_us + g_copy_us + g_present_us;
         const u32 n = frames_in_window;
         log("perf: %u frames in %u ms = %u.%u fps, game ticks/s %u | per frame us: swap %u, upload %u, copy %u, present %u, outside-flip %u | "
-            "music %u%% | slowest frame %u ms | cpu %d MHz bus %d MHz",
+            "music %u%% | slowest frame %u ms | cpu %d MHz bus %d MHz | phases us/frame: bg %u tiles %u mapcopy %u sprites %u fg %u",
             (unsigned)n, (unsigned)(elapsed / 1000), (unsigned)((n * 1000000ull) / elapsed),
             (unsigned)(((n * 10000000ull) / elapsed) % 10), (unsigned)((g_ticks * 1000000ull) / elapsed), (unsigned)(g_swap_us / n), (unsigned)(g_upload_us / n), (unsigned)(g_copy_us / n),
             (unsigned)(g_present_us / n), (unsigned)((elapsed > flip_total ? elapsed - flip_total : 0) / n),
             (unsigned)((audio_us * 100ull) / elapsed), (unsigned)(slowest / 1000),
-            scePowerGetCpuClockFrequency(), scePowerGetBusClockFrequency());
+            scePowerGetCpuClockFrequency(), scePowerGetBusClockFrequency(),
+            (unsigned)(g_phase_us[psp_platform::PHASE_BG] / n), (unsigned)(g_phase_us[psp_platform::PHASE_TILES] / n), (unsigned)(g_phase_us[psp_platform::PHASE_MAPCOPY] / n),
+            (unsigned)(g_phase_us[psp_platform::PHASE_SPRITES] / n), (unsigned)(g_phase_us[psp_platform::PHASE_FG] / n));
         window_start = now;
         slowest = 0;
         frames_in_window = 0;
         g_swap_us = g_upload_us = g_copy_us = g_present_us = 0;
         g_ticks = 0;
+        for (int i = 0; i < psp_platform::PHASE_COUNT; i++) { g_phase_us[i] = 0; }
     }
 }
 
 bool use_rgb565() { return g_rgb565; }
+
+void phase_add(int id, unsigned int us) { if (id >= 0 && id < PHASE_COUNT) { g_phase_us[id] += us; } }
+unsigned int time_us() { return sceKernelGetSystemTimeLow(); }
 
 void flip_timing(unsigned int swap_us, unsigned int upload_us, unsigned int copy_us, unsigned int present_us)
 {
