@@ -35,6 +35,12 @@
 #include "graphic/sdl2_fast_alpha.h"
 #define ROCKBOT_SDL2_FAST_ALPHA 1
 #endif
+// The same for the SDL3 builds (the game's surfaces are all ARGB8888 there), see graphic/sdl3_fast_alpha.h
+#if defined(SDL3)
+#define SDL3_FAST_ALPHA_LOG(...) do { std::printf(__VA_ARGS__); std::printf("\n"); } while (0)
+#include "graphic/sdl3_fast_alpha.h"
+#define ROCKBOT_SDL3_FAST_ALPHA 1
+#endif
 #include <cerrno>
 #include <cstring>
 #ifdef PS3
@@ -220,6 +226,11 @@ int SDLL_SetColorKey(SDL_Surface *surface, int flag, Uint32 key)
 
 int SDLL_BlitSurface(SDL_Surface *src, SDL_Rect *srcrect, SDL_Surface *dst, SDL_Rect *dstrect)
 {
+#ifdef ROCKBOT_SDL3_FAST_ALPHA
+	if (sdl3_fast_alpha::try_blit(src, srcrect, dst, dstrect) == true) {
+		return true;
+	}
+#endif
 	return SDL_BlitSurface(src, srcrect, dst, dstrect);
 }
 
