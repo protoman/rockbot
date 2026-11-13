@@ -39,8 +39,10 @@ void trail(const char *what, const char *detail);
 void flip_phase(const char *phase);
 // PPU time base (79.8 MHz on the PS3): cheap timing of small pieces of drawing
 unsigned long long timebase();
-// time spent in one blend of the translucent foreground layer (time base ticks); the average is written to the log now and then
-void perf_note_foreground(unsigned long long ticks);
+// time spent in one fast alpha blit (time base ticks, see sdl_layer.cpp); a summary is written to the log every 10 seconds
+void perf_note_alpha_blit(unsigned long long ticks);
+// the game started saving and leaving because the system asked it to quit: the helper thread must not cut it short
+void mark_quit_in_progress();
 
 // --- Config defaults ---
 void get_default_keys(int keys_codes_copy[BTN_COUNT]);

@@ -239,6 +239,7 @@ namespace ps3_platform {
 // operation) used to leave the console frozen with the PS button dead. This second callback (slot 1; SDL has its own)
 // only records the request; update() quits the process when the game keeps running 3 seconds after it.
 static volatile bool g_exit_requested = false;
+static volatile bool g_quit_in_progress = false; // the game is saving and leaving on its own: give it time (see support_thread)
 // the game thread (set in setup), read by the support thread to report where a frozen game is (see dump_main_thread_context)
 static volatile u64 g_main_thread_id = 0;
 static volatile u32 g_main_stack_lo = 0;
@@ -672,7 +673,8 @@ static void support_thread(void *arg)
                 }
             }
         }
-        if (stale >= 15 && g_exit_requested == true) {
+        // a quit the game is handling itself (it saves first) gets up to 10 s; otherwise 1.5 s of silence are enough to give up
+        if (g_exit_requested == true && ((g_quit_in_progress == false && stale >= 15) || stale >= 100)) {
             raw_log_line("PS button pressed while the game thread was silent for ", stale * 100, " ms: quitting. file operation in progress: ", g_file_op[0] != 0 ? g_file_op : "none");
             raw_log_line("last log line: ", 0, "", g_last_line);
             dump_why_and_trail("the last steps of the game thread:");
@@ -805,21 +807,37 @@ unsigned long long timebase()
 #endif
 }
 
-void perf_note_foreground(unsigned long long ticks)
+void perf_note_alpha_blit(unsigned long long ticks)
 {
 #ifdef PS3
     static unsigned long long total = 0;
+    static unsigned long long window_start = 0;
     static unsigned int calls = 0;
+    const unsigned long long now = timebase();
+    if (window_start == 0) {
+        window_start = now;
+    }
     total += ticks;
     calls++;
-    if (calls >= 600) {
-        const unsigned int avg_us_x10 = (unsigned int)((total / calls) * 100ULL / 798ULL); // 79.8 ticks per microsecond
-        log("perf: translucent foreground blend %u.%u us per call (%u calls)", avg_us_x10 / 10, avg_us_x10 % 10, calls);
+    const unsigned long long elapsed = now - window_start;
+    if (elapsed >= 798000000ULL) { // 10 s (79.8 ticks per microsecond)
+        const unsigned int per_second = (unsigned int)((unsigned long long)calls * 79800000ULL / elapsed);
+        const unsigned int avg_x10 = (unsigned int)((total / calls) * 100ULL / 798ULL);
+        const unsigned int ms_x10 = (unsigned int)(total * 10000ULL / elapsed); // share of the time x 1000 ms, one decimal
+        log("perf: fast alpha blits: %u per second, %u.%u us each, %u.%u ms of every second", per_second, avg_x10 / 10, avg_x10 % 10, ms_x10 / 10, ms_x10 % 10);
         total = 0;
         calls = 0;
+        window_start = now;
     }
 #else
     (void)ticks;
+#endif
+}
+
+void mark_quit_in_progress()
+{
+#ifdef PS3
+    g_quit_in_progress = true;
 #endif
 }
 

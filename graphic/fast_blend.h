@@ -66,6 +66,37 @@ inline void copy_row_keyed(uint16_t *dst, const uint16_t *src, int count, bool u
     }
 }
 
+// Geometry of SDL_BlitSurface: the part of the source to read (srcrect, or the whole surface), clipped to the source, then to the
+// destination's clip rectangle. Returns false when nothing is left to draw. Same rules as SDL 1.2's SDL_UpperBlit.
+struct BlitArea {
+    int sx, sy;   // first source pixel
+    int dx, dy;   // where it goes in the destination
+    int w, h;     // size of the area
+};
+
+inline bool clip_blit(int src_w, int src_h, bool has_srcrect, int rx, int ry, int rw, int rh,
+                      int dst_x, int dst_y, int clip_x, int clip_y, int clip_w, int clip_h, BlitArea &out)
+{
+    int srcx = 0, srcy = 0, w = src_w, h = src_h;
+    if (has_srcrect) {
+        srcx = rx; srcy = ry; w = rw; h = rh;
+        if (srcx < 0) { w += srcx; dst_x -= srcx; srcx = 0; }
+        if (srcy < 0) { h += srcy; dst_y -= srcy; srcy = 0; }
+        if (srcx + w > src_w) { w = src_w - srcx; }
+        if (srcy + h > src_h) { h = src_h - srcy; }
+    }
+    int d = clip_x - dst_x;
+    if (d > 0) { w -= d; dst_x += d; srcx += d; }
+    d = dst_x + w - clip_x - clip_w;
+    if (d > 0) { w -= d; }
+    d = clip_y - dst_y;
+    if (d > 0) { h -= d; dst_y += d; srcy += d; }
+    d = dst_y + h - clip_y - clip_h;
+    if (d > 0) { h -= d; }
+    out.sx = srcx; out.sy = srcy; out.dx = dst_x; out.dy = dst_y; out.w = w; out.h = h;
+    return w > 0 && h > 0;
+}
+
 } // namespace fast_blend
 
 #endif

@@ -374,6 +374,7 @@ void ps3_quit_by_system_request()
         return;
     }
     quitting = true;
+    ps3_platform::mark_quit_in_progress();
     if (gameControl.game_started() == true) {
         PS3_STEP("system quit request: saving the game", NULL);
         gameControl.save_game();

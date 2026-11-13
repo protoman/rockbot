@@ -721,36 +721,21 @@ void classMap::draw_foreground_layer(int scroll_x, int scroll_y)
         int y1 = fg_layer_scroll.y + GameMediator::get_instance()->map_data[number].backgrounds[1].adjust_y;
 
         if (get_dynamic_foreground() != NULL && get_dynamic_foreground()->width > 0) {
-            // A translucent foreground (gfx < 100) went through SDL's generic colour key + surface alpha blit, which is slow on the
-            // PS3 (a stage with a full-screen translucent layer ran at about 40 fps): graphLib.blit_alpha_colorkey_fast does the same
-            // blend in integer code there and returns false where it does not apply (other platforms, other pixel formats).
-            int fg_alpha = 255;
-            if (GameMediator::get_instance()->map_data[number].backgrounds[1].gfx != 100 && SharedData::get_instance()->game_config.graphics_performance_mode != PERFORMANCE_MODE_LOW) {
-                fg_alpha = (255 * GameMediator::get_instance()->map_data[number].backgrounds[1].gfx)/100;
-            }
             // draw leftmost part
-            draw_foreground_copy(st_position(x1, y1), fg_alpha);
+            graphLib.copyAreaWithAdjust(st_position(x1, y1), get_dynamic_foreground(), &graphLib.gameScreen);
 
             // draw rightmost part, if needed
             if (abs(fg_layer_scroll.x) > RES_W) {
                 int bg_pos_x = RES_W - (abs(x1)-RES_W);
-                draw_foreground_copy(st_position(bg_pos_x, y1), fg_alpha);
+                graphLib.copyAreaWithAdjust(st_position(bg_pos_x, y1), get_dynamic_foreground(), &graphLib.gameScreen);
             }  else if (get_dynamic_foreground()->width - abs(fg_layer_scroll.x) < RES_W) {
                 int foreground_pos_x = get_dynamic_foreground()->width - (int)abs(fg_layer_scroll.x);
                 // test if there isn't a overlap, so we need to add +1
-                draw_foreground_copy(st_position(foreground_pos_x, y1), fg_alpha);
+                graphLib.copyAreaWithAdjust(st_position(foreground_pos_x, y1), get_dynamic_foreground(), &graphLib.gameScreen);
             }
 
         }
     }
-}
-
-void classMap::draw_foreground_copy(st_position pos, int fg_alpha)
-{
-    if (fg_alpha < 255 && graphLib.blit_alpha_colorkey_fast(get_dynamic_foreground(), pos, &graphLib.gameScreen, fg_alpha) == true) {
-        return;
-    }
-    graphLib.copyAreaWithAdjust(pos, get_dynamic_foreground(), &graphLib.gameScreen);
 }
 
 void classMap::adjust_dynamic_background_position()

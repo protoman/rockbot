@@ -16,6 +16,9 @@
 #include <string>
 #include <map>
 #include <cstdio>
+#ifdef PS3
+#include "graphic/fast_blend.h"
+#endif
 #include <cerrno>
 #include <cstring>
 #ifdef PS3
@@ -1244,8 +1247,75 @@ int SDLL_SetColorKey(SDL_Surface *surface, int flag, Uint32 key)
 	return SDL_SetColorKey(surface, flag, key);
 }
 
+#ifdef PS3
+// A blit with a constant surface alpha (and maybe a colour key) between two 16-bit surfaces of the same RGB565/RGB555 format: SDL's
+// generic path unpacks, divides and repacks every channel of every pixel, which is slow on the PS3's PPU (a full-screen translucent
+// layer took a stage from 60 to about 40 fps). graphic/fast_blend.h blends the three channels at once. Anything else (per-pixel alpha,
+// other formats, no alpha, colour modulation, ...) returns false and goes through SDL as before.
+static bool ps3_fast_alpha_blit(SDL_Surface *src, SDL_Rect *srcrect, SDL_Surface *dst, SDL_Rect *dstrect)
+{
+	if (src == NULL || dst == NULL || src == dst || dstrect == NULL) {
+		return false;
+	}
+	const SDL_PixelFormat *sf = src->format;
+	const SDL_PixelFormat *df = dst->format;
+	if (sf->BitsPerPixel != 16 || df->BitsPerPixel != 16 || sf->Amask != 0 || df->Amask != 0
+		|| sf->Rmask != df->Rmask || sf->Gmask != df->Gmask || sf->Bmask != df->Bmask) {
+		return false;
+	}
+	const uint32_t mask = fast_blend::spread_mask(df->Rmask, df->Gmask, df->Bmask);
+	if (mask == 0) {
+		return false;
+	}
+	SDL_BlendMode blend_mode = SDL_BLENDMODE_NONE;
+	Uint8 alpha = 255, r = 255, g = 255, b = 255;
+	if (SDL_GetSurfaceBlendMode(src, &blend_mode) != 0 || blend_mode != SDL_BLENDMODE_BLEND
+		|| SDL_GetSurfaceAlphaMod(src, &alpha) != 0 || alpha >= 255
+		|| SDL_GetSurfaceColorMod(src, &r, &g, &b) != 0 || r != 255 || g != 255 || b != 255) {
+		return false;
+	}
+	fast_blend::BlitArea area;
+	if (fast_blend::clip_blit(src->w, src->h, srcrect != NULL, srcrect ? srcrect->x : 0, srcrect ? srcrect->y : 0,
+							  srcrect ? srcrect->w : 0, srcrect ? srcrect->h : 0, dstrect->x, dstrect->y,
+							  dst->clip_rect.x, dst->clip_rect.y, dst->clip_rect.w, dst->clip_rect.h, area) == false) {
+		dstrect->w = 0;
+		dstrect->h = 0;
+		return true; // nothing visible: done, as SDL_BlitSurface would
+	}
+	Uint32 key32 = 0;
+	const bool use_key = (SDL_GetColorKey(src, &key32) == 0);
+	const uint32_t a5 = (uint32_t)alpha >> 3; // 0..31
+	const bool opaque = alpha >= 248;         // 5-bit alpha cannot say "100 %"
+	if (SDL_MUSTLOCK(src)) { SDL_LockSurface(src); }
+	if (SDL_MUSTLOCK(dst)) { SDL_LockSurface(dst); }
+	const unsigned long long t0 = ps3_platform::timebase();
+	for (int y = 0; y < area.h; y++) {
+		const uint16_t *s = (const uint16_t *)((const Uint8 *)src->pixels + (size_t)(area.sy + y) * src->pitch) + area.sx;
+		uint16_t *d = (uint16_t *)((Uint8 *)dst->pixels + (size_t)(area.dy + y) * dst->pitch) + area.dx;
+		if (opaque) {
+			fast_blend::copy_row_keyed(d, s, area.w, use_key, (uint16_t)key32);
+		} else if (a5 > 0) {
+			fast_blend::blend_row(d, s, area.w, mask, a5, use_key, (uint16_t)key32);
+		}
+	}
+	ps3_platform::perf_note_alpha_blit(ps3_platform::timebase() - t0);
+	if (SDL_MUSTLOCK(dst)) { SDL_UnlockSurface(dst); }
+	if (SDL_MUSTLOCK(src)) { SDL_UnlockSurface(src); }
+	dstrect->x = (Sint16)area.dx;
+	dstrect->y = (Sint16)area.dy;
+	dstrect->w = (Uint16)area.w;
+	dstrect->h = (Uint16)area.h;
+	return true;
+}
+#endif
+
 int SDLL_BlitSurface(SDL_Surface *src, SDL_Rect *srcrect, SDL_Surface *dst, SDL_Rect *dstrect)
 {
+#ifdef PS3
+	if (ps3_fast_alpha_blit(src, srcrect, dst, dstrect) == true) {
+		return 0;
+	}
+#endif
 	return SDL_BlitSurface(src, srcrect, dst, dstrect);
 }
 
