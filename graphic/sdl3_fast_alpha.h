@@ -18,6 +18,7 @@
 // SDL3_FAST_ALPHA_LOG(fmt, ...) may be defined before including this header to route the messages.
 
 #include <stddef.h>
+#include <stdlib.h>
 #include <SDL3/SDL.h>
 #include "fast_blend.h"
 
@@ -188,11 +189,25 @@ inline bool self_check(SDL_PixelFormat pixel_format)
     return mismatches == 0;
 }
 
+// ROCKBOT_NO_FAST_ALPHA=1 in the environment (desktop) turns the fast path off, to compare speed and pixels with SDL's own blit
+inline bool disabled_by_environment()
+{
+    static int cached = -1;
+    if (cached < 0) {
+        const char *v = getenv("ROCKBOT_NO_FAST_ALPHA");
+        cached = (v != NULL && v[0] != 0 && v[0] != '0') ? 1 : 0;
+    }
+    return cached == 1;
+}
+
 // per format: 0 = not checked yet, 1 = fine, 2 = disabled
 inline bool checked_ok(SDL_PixelFormat pixel_format)
 {
     static SDL_PixelFormat formats[6] = {SDL_PIXELFORMAT_UNKNOWN, SDL_PIXELFORMAT_UNKNOWN, SDL_PIXELFORMAT_UNKNOWN, SDL_PIXELFORMAT_UNKNOWN, SDL_PIXELFORMAT_UNKNOWN, SDL_PIXELFORMAT_UNKNOWN};
     static int state[6] = {0, 0, 0, 0, 0, 0};
+    if (disabled_by_environment()) {
+        return false;
+    }
     for (int i = 0; i < 6; i++) {
         if (state[i] != 0 && formats[i] == pixel_format) {
             return state[i] == 1;
