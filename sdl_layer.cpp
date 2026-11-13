@@ -1186,7 +1186,16 @@ int SDLL_Flip(SDL_Surface *screen)
 	ps3_platform::flip_phase("system callbacks");
 	ps3_platform::update();
 	ps3_platform::flip_phase("SDL_Flip (surface copy to the RSX, wait for the flip)");
+	// where the time of a frame goes (summary in the log every 10 s): work between two flips, and the flip itself
+	static unsigned long long last_flip_end = 0;
+	const unsigned long long t_flip = ps3_platform::timebase();
+	if (last_flip_end != 0) {
+		ps3_platform::perf_note(ps3_platform::PERF_BUSY, t_flip - last_flip_end);
+	}
 	const int flip_result = SDL_Flip(screen);
+	last_flip_end = ps3_platform::timebase();
+	ps3_platform::perf_note(ps3_platform::PERF_FLIP, last_flip_end - t_flip);
+	ps3_platform::perf_frame_end();
 	ps3_platform::flip_phase(NULL);
 	return flip_result;
 #else

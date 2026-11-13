@@ -807,30 +807,76 @@ unsigned long long timebase()
 #endif
 }
 
+#ifdef PS3
+static unsigned long long g_perf_total[PERF_SLOTS];
+static unsigned long long g_perf_busy_max = 0;
+static unsigned int g_perf_alpha_calls = 0;
+static unsigned int g_perf_frames = 0;
+static unsigned long long g_perf_window_start = 0;
+
+// time base ticks -> milliseconds x 10 (79.8 ticks per microsecond)
+static unsigned int perf_ms_x10(unsigned long long ticks)
+{
+    return (unsigned int)(ticks * 10ULL / 79800ULL);
+}
+#endif
+
+void perf_note(int slot, unsigned long long ticks)
+{
+#ifdef PS3
+    if (slot < 0 || slot >= PERF_SLOTS) {
+        return;
+    }
+    g_perf_total[slot] += ticks;
+    if (slot == PERF_BUSY && ticks > g_perf_busy_max) {
+        g_perf_busy_max = ticks;
+    }
+#else
+    (void)slot;
+    (void)ticks;
+#endif
+}
+
 void perf_note_alpha_blit(unsigned long long ticks)
 {
 #ifdef PS3
-    static unsigned long long total = 0;
-    static unsigned long long window_start = 0;
-    static unsigned int calls = 0;
-    const unsigned long long now = timebase();
-    if (window_start == 0) {
-        window_start = now;
-    }
-    total += ticks;
-    calls++;
-    const unsigned long long elapsed = now - window_start;
-    if (elapsed >= 798000000ULL) { // 10 s (79.8 ticks per microsecond)
-        const unsigned int per_second = (unsigned int)((unsigned long long)calls * 79800000ULL / elapsed);
-        const unsigned int avg_x10 = (unsigned int)((total / calls) * 100ULL / 798ULL);
-        const unsigned int ms_x10 = (unsigned int)(total * 10000ULL / elapsed); // share of the time x 1000 ms, one decimal
-        log("perf: fast alpha blits: %u per second, %u.%u us each, %u.%u ms of every second", per_second, avg_x10 / 10, avg_x10 % 10, ms_x10 / 10, ms_x10 % 10);
-        total = 0;
-        calls = 0;
-        window_start = now;
-    }
+    g_perf_alpha_calls++;
+    perf_note(PERF_ALPHA, ticks);
 #else
     (void)ticks;
+#endif
+}
+
+void perf_frame_end()
+{
+#ifdef PS3
+    const unsigned long long now = timebase();
+    if (g_perf_window_start == 0) {
+        g_perf_window_start = now;
+    }
+    g_perf_frames++;
+    const unsigned long long elapsed = now - g_perf_window_start;
+    if (elapsed < 798000000ULL) { // 10 s
+        return;
+    }
+    const unsigned int n = g_perf_frames;
+    const unsigned int fps_x10 = (unsigned int)((unsigned long long)n * 798000000ULL / elapsed);
+    const unsigned int busy = perf_ms_x10(g_perf_total[PERF_BUSY] / n);
+    const unsigned int busy_max = perf_ms_x10(g_perf_busy_max);
+    const unsigned int fill = perf_ms_x10(g_perf_total[PERF_FILL] / n);
+    const unsigned int stretch = perf_ms_x10(g_perf_total[PERF_STRETCH] / n);
+    const unsigned int flip = perf_ms_x10(g_perf_total[PERF_FLIP] / n);
+    const unsigned int alpha = perf_ms_x10(g_perf_total[PERF_ALPHA] / n);
+    log("perf: %u frames, %u.%u fps | per frame (ms): game work %u.%u (worst %u.%u) = fill %u.%u + stretch %u.%u + the rest; flip %u.%u (copy + wait for the display); alpha blits %u.%u in %u calls",
+        n, fps_x10 / 10, fps_x10 % 10, busy / 10, busy % 10, busy_max / 10, busy_max % 10, fill / 10, fill % 10,
+        stretch / 10, stretch % 10, flip / 10, flip % 10, alpha / 10, alpha % 10, g_perf_alpha_calls / n);
+    for (int i = 0; i < PERF_SLOTS; i++) {
+        g_perf_total[i] = 0;
+    }
+    g_perf_busy_max = 0;
+    g_perf_alpha_calls = 0;
+    g_perf_frames = 0;
+    g_perf_window_start = now;
 #endif
 }
 

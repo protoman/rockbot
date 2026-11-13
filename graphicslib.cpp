@@ -352,8 +352,12 @@ void graphicsLib::updateScreen()
         dest_rect.h = RES_H * scale;
         dest_rect.x = (game_screen_scaled->w - dest_rect.w) / 2;
         dest_rect.y = (game_screen_scaled->h - dest_rect.h) / 2;
+        const unsigned long long t_fill = ps3_platform::timebase();
         SDL_FillRect(game_screen_scaled, NULL, SDLL_MapRGB(game_screen_scaled, 0, 0, 0));
+        const unsigned long long t_stretch = ps3_platform::timebase();
         SDLL_SoftStretch(game_screen, &origin_rect, game_screen_scaled, &dest_rect);
+        ps3_platform::perf_note(ps3_platform::PERF_FILL, t_stretch - t_fill);
+        ps3_platform::perf_note(ps3_platform::PERF_STRETCH, ps3_platform::timebase() - t_stretch);
     }
     SDLL_Flip(game_screen_scaled);
 #elif defined(PC)

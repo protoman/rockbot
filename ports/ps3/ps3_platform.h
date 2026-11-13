@@ -39,8 +39,13 @@ void trail(const char *what, const char *detail);
 void flip_phase(const char *phase);
 // PPU time base (79.8 MHz on the PS3): cheap timing of small pieces of drawing
 unsigned long long timebase();
-// time spent in one fast alpha blit (time base ticks, see sdl_layer.cpp); a summary is written to the log every 10 seconds
+// Where the time of a frame goes (time base ticks), summarised in the log every 10 seconds.
+enum PerfSlot { PERF_FILL = 0, PERF_STRETCH, PERF_FLIP, PERF_BUSY, PERF_ALPHA, PERF_SLOTS };
+void perf_note(int slot, unsigned long long ticks);
+// one fast alpha blit (sdl_layer.cpp): counts the call and adds to PERF_ALPHA
 void perf_note_alpha_blit(unsigned long long ticks);
+// called once per presented frame (SDLL_Flip); writes the summary line when 10 seconds have passed
+void perf_frame_end();
 // the game started saving and leaving because the system asked it to quit: the helper thread must not cut it short
 void mark_quit_in_progress();
 
