@@ -265,6 +265,12 @@ int SDLL_SetColorKey(SDL_Surface *surface, int flag, Uint32 key);
 void SDLL_SetOpaqueColorKey(SDL_Surface *surface, Uint32 key);
 
 /**
+ * @brief Tells the layer that nothing will be drawn on this surface any more (a translucent foreground layer), so a back-end may keep
+ * a table of its visible pixels to blit it faster. Call it again after the colour key changes; harmless where it is not used.
+ */
+void SDLL_MarkStaticSurface(SDL_Surface *surface);
+
+/**
  * @brief Blits a surface area to a destination surface.
  */
 int SDLL_BlitSurface(SDL_Surface *src, SDL_Rect *srcrect, SDL_Surface *dst, SDL_Rect *dstrect);

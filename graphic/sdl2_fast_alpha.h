@@ -11,6 +11,10 @@
 // Hardware-safe by construction, since it has to work on devices that cannot be tested here:
 //  * it only takes blits it knows exactly: 32-bit surfaces of the same format whose channels are whole bytes, BLEND mode, an alpha
 //    modulation between 1 and 254, no colour modulation, no RLE; everything else returns false and goes through SDL as before;
+//  * static layers (the translucent foreground clouds, mostly colour key) can be registered by the game: the stretches of visible pixels
+//    of every row are worked out once and the blit draws only those, instead of scanning the key pixels again every frame. A layer
+//    is only used while its pixels, size, pitch and colour key are the ones it was registered with, and it is dropped when the
+//    surface is freed; a surface the game changes afterwards must not be registered (or must be registered again);
 //  * the first time a pixel format is seen, a small self-check compares this code with SDL_BlitSurface on synthetic surfaces of that
 //    very format (with and without colour key, opaque and translucent source pixels); if they differ by more than a few levels the
 //    fast path is switched off for the format and a line is logged.
@@ -19,6 +23,9 @@
 
 #include <stddef.h>
 #include <stdlib.h>
+#include <stdint.h>
+#include <string.h>
+#include <vector>
 #include <SDL2/SDL.h>
 #include "fast_blend.h"
 
@@ -63,6 +70,127 @@ inline bool format_info(const SDL_PixelFormat *f, FormatInfo &out)
     return true;
 }
 
+// ---- static layers: precomputed stretches of visible (non-key) pixels, row by row ---------------------------------------------------
+struct Span {
+    uint16_t x, n;   // first pixel and length of a run of pixels that are not the colour key
+};
+
+struct StaticLayer {
+    SDL_Surface *surface;
+    const void *pixels;         // what the table was built from: a different buffer, size, pitch or key makes it stale
+    int w, h, pitch;
+    Uint32 key_rgb;
+    std::vector<int> row_first; // h + 1 entries: the spans of row y are spans[row_first[y] .. row_first[y + 1])
+    std::vector<Span> spans;
+};
+
+enum { MAX_STATIC_LAYERS = 8 };
+
+inline std::vector<StaticLayer> &static_layers()
+{
+    static std::vector<StaticLayer> layers;
+    return layers;
+}
+
+inline StaticLayer *find_static_layer(const SDL_Surface *surface)
+{
+    std::vector<StaticLayer> &layers = static_layers();
+    for (size_t i = 0; i < layers.size(); i++) {
+        if (layers[i].surface == surface) {
+            return &layers[i];
+        }
+    }
+    return NULL;
+}
+
+inline void unregister_static(SDL_Surface *surface)
+{
+    std::vector<StaticLayer> &layers = static_layers();
+    for (size_t i = 0; i < layers.size(); i++) {
+        if (layers[i].surface == surface) {
+            layers.erase(layers.begin() + i);
+            return;
+        }
+    }
+}
+
+// the table of a 32-bit surface that has a colour key; 'key_rgb' is the key without its alpha lane
+inline void build_spans(const SDL_Surface *surface, Uint32 key_rgb, Uint32 amask, StaticLayer &out)
+{
+    out.surface = (SDL_Surface *)surface;
+    out.pixels = surface->pixels;
+    out.w = surface->w;
+    out.h = surface->h;
+    out.pitch = surface->pitch;
+    out.key_rgb = key_rgb;
+    out.row_first.assign((size_t)surface->h + 1, 0);
+    out.spans.clear();
+    const Uint32 rgb = ~amask;
+    for (int y = 0; y < surface->h; y++) {
+        out.row_first[y] = (int)out.spans.size();
+        const Uint32 *row = (const Uint32 *)((const Uint8 *)surface->pixels + (size_t)y * surface->pitch);
+        int x = 0;
+        while (x < surface->w) {
+            while (x < surface->w && (row[x] & rgb) == key_rgb) {
+                x++;
+            }
+            const int start = x;
+            while (x < surface->w && (row[x] & rgb) != key_rgb) {
+                x++;
+            }
+            if (x > start) {
+                Span sp = {(uint16_t)start, (uint16_t)(x - start)};
+                out.spans.push_back(sp);
+            }
+        }
+    }
+    out.row_first[surface->h] = (int)out.spans.size();
+}
+
+// Registers (or refreshes) a surface that the game will not draw on any more. Returns true when a table is in use afterwards.
+inline bool register_static(SDL_Surface *surface)
+{
+    FormatInfo info;
+    Uint32 key = 0;
+    if (surface == NULL || surface->pixels == NULL || surface->w <= 0 || surface->h <= 0 || surface->w > 65535
+        || (surface->flags & SDL_RLEACCEL) != 0 || format_info(surface->format, info) == false
+        || SDL_GetColorKey(surface, &key) != 0) {
+        unregister_static(surface);
+        return false;
+    }
+    const Uint32 key_rgb = key & ~info.amask;
+    StaticLayer *known = find_static_layer(surface);
+    if (known != NULL) {
+        if (known->pixels == surface->pixels && known->w == surface->w && known->h == surface->h && known->pitch == surface->pitch
+            && known->key_rgb == key_rgb) {
+            return true; // nothing changed since the table was built
+        }
+        build_spans(surface, key_rgb, info.amask, *known);
+        return true;
+    }
+    std::vector<StaticLayer> &layers = static_layers();
+    if (layers.size() >= MAX_STATIC_LAYERS) {
+        return false;
+    }
+    layers.push_back(StaticLayer());
+    build_spans(surface, key_rgb, info.amask, layers.back());
+    return true;
+}
+
+// The table of 'src' if it is still valid for the way it is drawn now, else NULL (the caller scans the pixels)
+inline const StaticLayer *valid_static_layer(const SDL_Surface *src, bool use_key, Uint32 key_rgb)
+{
+    if (use_key == false || static_layers().empty()) {
+        return NULL;
+    }
+    const StaticLayer *layer = find_static_layer(src);
+    if (layer == NULL || layer->pixels != src->pixels || layer->w != src->w || layer->h != src->h || layer->pitch != src->pitch
+        || layer->key_rgb != key_rgb) {
+        return NULL;
+    }
+    return layer;
+}
+
 // The blit itself. The caller has checked everything (see try_blit). Returns true when the blit was handled (also when nothing of
 // it is visible).
 inline bool blit_core(SDL_Surface *src, SDL_Rect *srcrect, SDL_Surface *dst, SDL_Rect *dstrect, Uint8 alpha, const FormatInfo &info)
@@ -78,10 +206,25 @@ inline bool blit_core(SDL_Surface *src, SDL_Rect *srcrect, SDL_Surface *dst, SDL
     Uint32 key = 0;
     const bool use_key = (SDL_GetColorKey(src, &key) == 0);
     const Uint32 key_rgb = key & ~info.amask;
+    const StaticLayer *layer = valid_static_layer(src, use_key, key_rgb);
     for (int y = 0; y < area.h; y++) {
         const Uint32 *s = (const Uint32 *)((const Uint8 *)src->pixels + (size_t)(area.sy + y) * src->pitch) + area.sx;
         Uint32 *d = (Uint32 *)((Uint8 *)dst->pixels + (size_t)(area.dy + y) * dst->pitch) + area.dx;
-        fast_blend::blend32_row(d, s, area.w, alpha, info.amask, info.ashift, info.keep, use_key, key_rgb);
+        if (layer == NULL) {
+            fast_blend::blend32_row(d, s, area.w, alpha, info.amask, info.ashift, info.keep, use_key, key_rgb);
+            continue;
+        }
+        // only the visible stretches of this source row, cut to the part of the row that is drawn
+        const int last = layer->row_first[area.sy + y + 1];
+        for (int i = layer->row_first[area.sy + y]; i < last; i++) {
+            int from = layer->spans[i].x - area.sx;
+            int to = from + layer->spans[i].n;
+            if (from < 0) { from = 0; }
+            if (to > area.w) { to = area.w; }
+            if (to > from) {
+                fast_blend::blend32_row(d + from, s + from, to - from, alpha, info.amask, info.ashift, info.keep, false, key_rgb);
+            }
+        }
     }
     dstrect->x = (int)area.dx;
     dstrect->y = (int)area.dy;
@@ -169,6 +312,26 @@ inline bool self_check(Uint32 pixel_format)
         SDL_Rect r1 = {3, 2, 0, 0}, r2 = {3, 2, 0, 0};
         SDL_BlitSurface(src, NULL, ref, &r1);
         blit_core(src, NULL, mine, &r2, alpha, info);
+        if (use_key) { // the table of visible stretches must give exactly the same words as the plain scan (here with a clipped source area)
+            SDL_Surface *tab = SDL_CreateRGBSurfaceWithFormat(0, 23, 17, 32, pixel_format);
+            SDL_Surface *plain = SDL_CreateRGBSurfaceWithFormat(0, 23, 17, 32, pixel_format);
+            if (tab != NULL && plain != NULL) {
+                memcpy(plain->pixels, ref->pixels, (size_t)ref->pitch * ref->h); // any equal start will do for both
+                memcpy(tab->pixels, plain->pixels, (size_t)plain->pitch * plain->h);
+                SDL_Rect area = {2, 1, 14, 8}, t1 = {5, 4, 0, 0}, t2 = {5, 4, 0, 0};
+                blit_core(src, &area, plain, &t1, alpha, info);
+                const bool registered = register_static(src);
+                blit_core(src, &area, tab, &t2, alpha, info);
+                unregister_static(src);
+                if (registered == false || memcmp(tab->pixels, plain->pixels, (size_t)plain->pitch * plain->h) != 0) {
+                    mismatches++;
+                }
+            } else {
+                mismatches++;
+            }
+            if (tab) SDL_FreeSurface(tab);
+            if (plain) SDL_FreeSurface(plain);
+        }
         for (int y = 0; y < ref->h; y++) {
             for (int x = 0; x < ref->w; x++) {
                 const Uint32 a = ((Uint32 *)((Uint8 *)ref->pixels + y * ref->pitch))[x];

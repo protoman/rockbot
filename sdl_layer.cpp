@@ -225,6 +225,11 @@ void SDLL_FreeSurface(SDL_Surface *surface)
 	SDL_DestroySurface(surface);
 }
 
+void SDLL_MarkStaticSurface(SDL_Surface *surface)
+{
+	(void)surface; // only the SDL2 blit has a table of visible pixels
+}
+
 int SDLL_SetColorKey(SDL_Surface *surface, int flag, Uint32 key)
 {
 	bool enabled = (flag & SDL_SRCCOLORKEY) ? true : false;
@@ -869,7 +874,20 @@ SDL_RWops *SDLL_RWFromFile(const char *file, const char *mode)
 
 void SDLL_FreeSurface(SDL_Surface *surface)
 {
+#ifdef ROCKBOT_SDL2_FAST_ALPHA
+	sdl2_fast_alpha::unregister_static(surface);
+#endif
 	SDL_FreeSurface(surface);
+}
+
+// the game will not draw on this surface any more (a translucent foreground layer): blits of it may use a table of its visible pixels
+void SDLL_MarkStaticSurface(SDL_Surface *surface)
+{
+#ifdef ROCKBOT_SDL2_FAST_ALPHA
+	sdl2_fast_alpha::register_static(surface);
+#else
+	(void)surface;
+#endif
 }
 
 int SDLL_SetColorKey(SDL_Surface *surface, int flag, Uint32 key)
@@ -1334,6 +1352,11 @@ SDL_RWops *SDLL_RWFromFile(const char *file, const char *mode)
 void SDLL_FreeSurface(SDL_Surface *surface)
 {
 	SDL_FreeSurface(surface);
+}
+
+void SDLL_MarkStaticSurface(SDL_Surface *surface)
+{
+	(void)surface; // only the SDL2 blit has a table of visible pixels
 }
 
 int SDLL_SetColorKey(SDL_Surface *surface, int flag, Uint32 key)

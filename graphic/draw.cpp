@@ -1214,7 +1214,8 @@ void draw::set_dynamic_bg_alpha(string filename, int alpha)
     if (it == maps_dynamic_background_list.end()) {
         return;
     }
-    graphLib.set_surface_alpha(alpha, &maps_dynamic_background_list.find(filename)->second);
+    graphLib.set_surface_alpha(alpha, &it->second);
+    graphLib.mark_surface_static(&it->second); // the layer is only blitted from now on
 }
 
 

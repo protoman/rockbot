@@ -1060,6 +1060,15 @@ void graphicsLib::set_surface_alpha_colorkey_no_rle(int alpha, graphicsLib_gSurf
     SDLL_SetAlpha(surface.get_surface(), SDL_SRCALPHA, alpha);
 }
 
+// For an image that is only blitted from now on (the foreground layers): the blit may keep a table of its visible pixels.
+void graphicsLib::mark_surface_static(graphicsLib_gSurface *surface)
+{
+    if (surface == NULL || surface->width <= 0 || surface->get_surface() == NULL) {
+        return;
+    }
+    SDLL_MarkStaticSurface(surface->get_surface());
+}
+
 // Undoes set_surface_alpha(): the same state the image has when it is loaded (colour key, no RLE, no blending). Setting alpha 255 is not
 // the same: on SDL2 an RLE surface with a colour key drawn with alpha 255 shows the key colour as a solid box (the foreground clouds
 // when the performance mode went back to low while playing).

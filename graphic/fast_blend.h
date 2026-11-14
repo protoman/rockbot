@@ -9,6 +9,7 @@
 // per source and per destination handles all of them, then it is folded back. Alpha has 5 bits (0..32), the result is floored
 // like (s*a + d*(32-a)) >> 5 done per channel. Pure integer code, no SDL types: it can be tested on any machine.
 
+#include <stddef.h>
 #include <stdint.h>
 
 namespace fast_blend {
