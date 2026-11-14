@@ -147,11 +147,27 @@ inline void build_spans(const SDL_Surface *surface, Uint32 key_rgb, Uint32 amask
     out.row_first[surface->h] = (int)out.spans.size();
 }
 
+// ROCKBOT_NO_STATIC_LAYERS=1 in the environment (desktop) turns the tables of visible stretches off (blits scan the key pixels as before), to
+// compare pictures with and without them (tests/replay/compare_frames.sh)
+inline bool static_layers_disabled_by_environment()
+{
+    static int cached = -1;
+    if (cached < 0) {
+        const char *v = getenv("ROCKBOT_NO_STATIC_LAYERS");
+        cached = (v != NULL && v[0] != 0 && v[0] != '0') ? 1 : 0;
+    }
+    return cached == 1;
+}
+
 // Registers (or refreshes) a surface that the game will not draw on any more. Returns true when a table is in use afterwards.
-inline bool register_static(SDL_Surface *surface)
+inline bool register_static(SDL_Surface *surface, bool log_it = true)
 {
     FormatInfo info;
     Uint32 key = 0;
+    if (static_layers_disabled_by_environment()) {
+        unregister_static(surface);
+        return false;
+    }
     if (surface == NULL || surface->pixels == NULL || surface->w <= 0 || surface->h <= 0 || surface->w > 65535
         || (surface->flags & SDL_RLEACCEL) != 0 || format_info(surface->format, info) == false
         || SDL_GetColorKey(surface, &key) != 0) {
@@ -174,6 +190,9 @@ inline bool register_static(SDL_Surface *surface)
     }
     layers.push_back(StaticLayer());
     build_spans(surface, key_rgb, info.amask, layers.back());
+    if (log_it) {
+        SDL2_FAST_ALPHA_LOG("static layer registered: %dx%d, %u stretches of visible pixels", surface->w, surface->h, (unsigned)layers.back().spans.size());
+    }
     return true;
 }
 
@@ -320,10 +339,10 @@ inline bool self_check(Uint32 pixel_format)
                 memcpy(tab->pixels, plain->pixels, (size_t)plain->pitch * plain->h);
                 SDL_Rect area = {2, 1, 14, 8}, t1 = {5, 4, 0, 0}, t2 = {5, 4, 0, 0};
                 blit_core(src, &area, plain, &t1, alpha, info);
-                const bool registered = register_static(src);
+                register_static(src, false); // refused (ROCKBOT_NO_STATIC_LAYERS set): then this blit is the plain scan again, nothing to compare
                 blit_core(src, &area, tab, &t2, alpha, info);
                 unregister_static(src);
-                if (registered == false || memcmp(tab->pixels, plain->pixels, (size_t)plain->pitch * plain->h) != 0) {
+                if (memcmp(tab->pixels, plain->pixels, (size_t)plain->pitch * plain->h) != 0) {
                     mismatches++;
                 }
             } else {
