@@ -389,7 +389,7 @@ set(SOURCES
     sdl_layer.cpp
 )
 if(ROCKBOT_PSP)
-    list(APPEND SOURCES ports/psp/psp_platform.cpp ports/psp/psp_music.cpp)
+    list(APPEND SOURCES ports/psp/psp_platform.cpp ports/psp/psp_music.cpp ports/psp/psp_libm_cache.cpp)
 endif()
 if(ROCKBOT_SWITCH)
     list(APPEND SOURCES ports/switch/switch_platform.cpp)
@@ -561,6 +561,9 @@ elseif(ROCKBOT_PSP)
     list(REMOVE_ITEM ROCKBOT_SDL_LIBS -pthread)
     # libxmp-lite plays the tracker music (libmodplug crashes the real PSP, see ports/psp/psp_music.h)
     list(APPEND ROCKBOT_SDL_LIBS -lxmp-lite)
+    # libxmp-lite calls pow/log (software double precision on the PSP, about 80 us each) for the same arguments again and again every tick:
+    # ports/psp/psp_libm_cache.cpp answers those from an exact cache (see psp_libm_cache.h)
+    list(APPEND ROCKBOT_SDL_LIBS -Wl,--wrap=pow -Wl,--wrap=log)
     # PSP SDK (stub) libraries must come last or psp-fixup-imports warns about
     # out-of-order stubs. Pull them out of the pkg-config output and re-append
     # them after the C/C++ runtime.

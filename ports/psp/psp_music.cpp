@@ -10,6 +10,7 @@
 #include <string>
 
 #include "psp_platform.h"
+#include "psp_libm_cache.h"
 #include "../../aux_tools/stringutils.h"
 
 namespace psp_music {
@@ -322,6 +323,11 @@ void benchmark(const char *module_file)
     }
     std::free(data);
     arithmetic_bench();
+    {
+        unsigned int ph = 0, pm = 0, lh = 0, lm = 0;
+        psp_libm_cache::counts(ph, pm, lh, lm);
+        psp_platform::log("music_bench: pow(2,x) cache: %u hits, %u computed; log cache: %u hits, %u computed", ph, pm, lh, lm);
+    }
     psp_platform::log("music_bench: done");
 }
 
