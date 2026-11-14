@@ -18,5 +18,6 @@ void halt();                                     // stops the tracker music (if 
 void free_music(SoundMusic *music);
 void set_volume(int volume);                     // 0..128, like Mix_VolumeMusic
 unsigned int take_decode_us();                   // microseconds spent decoding since the last call (profiling)
+void benchmark(const char *module_file);       // diagnostic: times libxmp and float/double maths, logs the result (see psp_platform: music_bench.txt)
 
 }

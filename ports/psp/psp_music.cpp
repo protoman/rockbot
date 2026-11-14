@@ -207,6 +207,124 @@ unsigned int take_decode_us()
     return us;
 }
 
+namespace {
+
+// One setting of the benchmark: decodes 'seconds' of audio in the calling thread, in calls of about the mixer's chunk (23 ms of audio,
+// like the hook). Returns false when libxmp fails.
+bool bench_case(const void *data, long size, int rate, int flags, int interp, int seconds, unsigned int &us_per_second, unsigned int &worst_call_us)
+{
+    xmp_context ctx = xmp_create_context();
+    if (ctx == NULL) {
+        return false;
+    }
+    if (xmp_load_module_from_memory(ctx, (void *)data, size) < 0) {
+        xmp_free_context(ctx);
+        return false;
+    }
+    if (xmp_start_player(ctx, rate, flags) < 0) {
+        xmp_release_module(ctx);
+        xmp_free_context(ctx);
+        return false;
+    }
+    xmp_set_player(ctx, XMP_PLAYER_INTERP, interp);
+    xmp_set_player(ctx, XMP_PLAYER_DSP, 0);
+    const int frame_bytes = ((flags & XMP_FORMAT_MONO) ? 1 : 2) * ((flags & XMP_FORMAT_8BIT) ? 1 : 2);
+    static Uint32 buffer[1024]; // 4096 bytes
+    int call_frames = rate / 43;
+    if (call_frames * frame_bytes > (int)sizeof(buffer)) {
+        call_frames = (int)sizeof(buffer) / frame_bytes;
+    }
+    int frames_left = rate * seconds;
+    unsigned int total = 0, worst = 0;
+    while (frames_left > 0) {
+        const unsigned int t0 = sceKernelGetSystemTimeLow();
+        const int r = xmp_play_buffer(ctx, buffer, call_frames * frame_bytes, 0);
+        const unsigned int dt = sceKernelGetSystemTimeLow() - t0;
+        if (r < 0) {
+            break;
+        }
+        total += dt;
+        if (dt > worst) {
+            worst = dt;
+        }
+        frames_left -= call_frames;
+    }
+    xmp_end_player(ctx);
+    xmp_release_module(ctx);
+    xmp_free_context(ctx);
+    us_per_second = total / (unsigned int)seconds;
+    worst_call_us = worst;
+    return true;
+}
+
+// the same multiply-add loop with int, float and double: the PSP FPU does single precision only, double is done in software
+void arithmetic_bench()
+{
+    const int n = 200000;
+    volatile int ia = 1;
+    volatile float fa = 1.0f, f_mul = 1.0001f, f_add = 0.5f;
+    volatile double da = 1.0, d_mul = 1.0001, d_add = 0.5;
+    unsigned int t0 = sceKernelGetSystemTimeLow();
+    for (int i = 0; i < n; i++) {
+        ia = ia * 3 + 1;
+    }
+    const unsigned int t_int = sceKernelGetSystemTimeLow() - t0;
+    t0 = sceKernelGetSystemTimeLow();
+    for (int i = 0; i < n; i++) {
+        fa = fa * f_mul + f_add;
+    }
+    const unsigned int t_float = sceKernelGetSystemTimeLow() - t0;
+    t0 = sceKernelGetSystemTimeLow();
+    for (int i = 0; i < n; i++) {
+        da = da * d_mul + d_add;
+    }
+    const unsigned int t_double = sceKernelGetSystemTimeLow() - t0;
+    psp_platform::log("music_bench: %d multiply-adds: int %u us, float %u us, double %u us (%u / %u / %u ns each)", n, t_int, t_float, t_double,
+                      (unsigned)((unsigned long long)t_int * 1000 / n), (unsigned)((unsigned long long)t_float * 1000 / n),
+                      (unsigned)((unsigned long long)t_double * 1000 / n));
+}
+
+} // namespace
+
+void benchmark(const char *module_file)
+{
+    SDL_RWops *rw = psp_platform::rw_from_file(module_file, "rb");
+    if (rw == NULL) {
+        psp_platform::log("music_bench: cannot open '%s'", module_file ? module_file : "(null)");
+        return;
+    }
+    const Sint64 size = SDL_RWsize(rw);
+    void *data = (size > 0 && size <= 8 * 1024 * 1024) ? std::malloc((size_t)size) : NULL;
+    if (data == NULL || SDL_RWread(rw, data, 1, (size_t)size) != (size_t)size) {
+        std::free(data);
+        SDL_RWclose(rw);
+        psp_platform::log("music_bench: cannot read '%s'", module_file);
+        return;
+    }
+    SDL_RWclose(rw);
+    psp_platform::log("music_bench: start, '%s' (%ld bytes), 3 s of audio per setting, calls of about 23 ms of audio", module_file, (long)size);
+    struct Setting { const char *name; int rate; int flags; int interp; };
+    const Setting settings[] = {
+        {"22050 Hz stereo, nearest (what the game uses)", 22050, 0, XMP_INTERP_NEAREST},
+        {"11025 Hz stereo, nearest", 11025, 0, XMP_INTERP_NEAREST},
+        {"44100 Hz stereo, nearest", 44100, 0, XMP_INTERP_NEAREST},
+        {"22050 Hz mono, nearest", 22050, XMP_FORMAT_MONO, XMP_INTERP_NEAREST},
+        {"22050 Hz stereo, nearest (again)", 22050, 0, XMP_INTERP_NEAREST},
+    };
+    for (unsigned int i = 0; i < sizeof(settings) / sizeof(settings[0]); i++) {
+        unsigned int us = 0, worst = 0;
+        if (bench_case(data, (long)size, settings[i].rate, settings[i].flags, settings[i].interp, 3, us, worst)) {
+            psp_platform::log("music_bench: %-46s %7u us of CPU per second of audio (%u.%u %% of the CPU), slowest call %u us", settings[i].name, us,
+                              us / 10000, (us / 1000) % 10, worst);
+        } else {
+            psp_platform::log("music_bench: %s: libxmp failed", settings[i].name);
+        }
+    }
+    std::free(data);
+    arithmetic_bench();
+    psp_platform::log("music_bench: done");
+}
+
 } // namespace psp_music
 
 #else
@@ -219,5 +337,6 @@ void halt() {}
 void free_music(SoundMusic *) {}
 void set_volume(int) {}
 unsigned int take_decode_us() { return 0; }
+void benchmark(const char *) {}
 }
 #endif

@@ -304,6 +304,12 @@ void setup(const char *argv0)
     log("boot: module text=0x%08x size=0x%x stack=512K keep_aspect=%d rgb565=%d no_music=%d cpu=%d MHz bus=%d MHz (asked 333/166)", (unsigned)g_text_addr, (unsigned)g_text_size, (int)g_keep_aspect, (int)g_rgb565, (int)g_no_music, scePowerGetCpuClockFrequency(), scePowerGetBusClockFrequency());
     log("boot: argv0='%s' base='%s' cwd='%s'", argv0 ? argv0 : "(null)", g_base_dir.c_str(),
         getcwd(cwd, sizeof(cwd)) ? cwd : "(null)");
+    { // music_bench.txt next to EBOOT.PBP: time the tracker decoder once at boot and log it (diagnostic, a few seconds; the game starts after)
+        SceIoStat mb;
+        if (!g_base_dir.empty() && sceIoGetstat((g_base_dir + "music_bench.txt").c_str(), &mb) >= 0) {
+            psp_music::benchmark((g_base_dir + "games/Rockbot2/music/valkyre.mod").c_str());
+        }
+    }
 }
 
 void get_filepath(std::string &filepath, int maxpathlen)
