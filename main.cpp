@@ -678,6 +678,13 @@ int main(int argc, char *argv[])
 
     input.clean();
 
+#if defined(PSP) && defined(ROCKBOT_PSP_FORCE_STAGE)
+    // Test builds only (ROCKBOT_PSP_FORCE_STAGE=<n> ./build-psp.sh <1|2>): the PSP has no command line under psplink, and --quickload is
+    // ignored there, so the stage is chosen when the program is built. Not defined in a normal build.
+    GAME_FLAGS[FLAG_QUICKLOAD] = true;
+    current_stage = ROCKBOT_PSP_FORCE_STAGE;
+    BOOT_LOG("main: FORCED quickload, starting stage %d", current_stage);
+#endif
     if (current_stage != -1) {
         gameControl.set_current_stage(current_stage);
     }
