@@ -248,6 +248,9 @@ void game_menu::show_config_android()
             }
             game_services.set_android_default_buttons_size(SharedData::get_instance()->game_config.android_touch_controls_size, SharedData::get_instance()->game_config.android_button_spacing);
         }
+        if (selected_option >= 0 && selected_option <= 2) {
+            fio.save_config(SharedData::get_instance()->game_config); // saved at once, not only when the menu is left
+        }
         graphLib.clear_area(config_text_pos.x-1, config_text_pos.y-1, RES_W,  180, CONFIG_BGCOLOR_R, CONFIG_BGCOLOR_G, CONFIG_BGCOLOR_B);
         graphLib.updateScreen();
     }
