@@ -860,6 +860,8 @@ namespace format_v4 {
             }
         }
 
+        fio_diag::say("NOTE: load_config: values after reading '%s' (defaults if it could not be read): platform %d (this build %d), sdl_version %d, performance mode %d", filename.c_str(),
+                      (int)config.platform, (int)config.get_current_platform(), (int)config.sdl_version, (int)config.graphics_performance_mode);
         if (config.get_current_platform() != config.platform) {
             config.reset();
         }
@@ -1033,6 +1035,10 @@ namespace format_v4 {
         filename = StringUtils::clean_filename(filename);
         if (write_file_with_fallbacks(filename, &config, sizeof(struct format_v4::st_game_config)) == false) {
             std::cout << "ERROR: Could not write config file '" << filename << "'." << std::endl;
+            fio_diag::say("ERROR: save_config: could not write '%s'", filename.c_str());
+        } else {
+            fio_diag::say("NOTE: save_config: wrote '%s' (performance mode %d, volume sfx %d music %d)", filename.c_str(),
+                          (int)config.graphics_performance_mode, (int)config.volume_sfx, (int)config.volume_music);
         }
     }
 

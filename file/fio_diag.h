@@ -47,6 +47,31 @@ extern "C" __declspec(dllimport) void __stdcall Sleep(unsigned long ms);
 
 namespace fio_diag {
 
+// Dingux, PocketGo and Pandora have no console to read: what this file layer reports is also appended to "rockbot_boot.log" in the
+// working directory (the first line says which directory that is), so a run on the device can be read from the memory card afterwards.
+inline void handheld_log(const char *line)
+{
+#if defined(DINGUX) || defined(POCKETGO) || defined(OPEN_PANDORA)
+    static bool first = true;
+    FILE *fp = fopen("rockbot_boot.log", first ? "w" : "a");
+    if (fp == NULL) {
+        return;
+    }
+    if (first) {
+        char cwd[512];
+        if (getcwd(cwd, sizeof(cwd)) == NULL) {
+            strcpy(cwd, "(unknown)");
+        }
+        fprintf(fp, "log started, working directory: %s\n", cwd);
+        first = false;
+    }
+    fprintf(fp, "%s\n", line);
+    fclose(fp);
+#else
+    (void)line;
+#endif
+}
+
 // one line to stdout and to the platform's own log file
 inline void say(const char *fmt, ...)
 {
@@ -56,6 +81,7 @@ inline void say(const char *fmt, ...)
     vsnprintf(buffer, sizeof(buffer), fmt, ap);
     va_end(ap);
     std::cout << buffer << std::endl;
+    handheld_log(buffer);
 #ifdef PS3
     ps3_platform::log("%s", buffer);
     ps3_platform::log_flush();
