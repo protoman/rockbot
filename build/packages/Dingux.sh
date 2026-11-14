@@ -23,11 +23,15 @@ rsync -r --exclude=.svn ../shared "./Dingux/$GAME_DIR/"
 rsync -r --exclude=.svn "../games/Rockbot$version_number" "./Dingux/$GAME_DIR/games"
 
 cp "./Dingux/$GAME_DIR/games/Rockbot$version_number/images/icon_32px.png" "./Dingux/$GAME_DIR/rockbot.png"
-find "./Dingux/$GAME_DIR" \( -name 'game*.sav' -o -name 'config*.sav' \) -delete
+find "./Dingux/$GAME_DIR" \( -name 'game*.sav' -o -name 'config*.sav' -o -name 'errors.log' \) -delete # errors.log: a log of a run on this PC, not for the device
 
 # Strip the staged copy (the build tree keeps the debug info).
 STRIP=$(ls ${OPEN_DINGUX_SDK:-/mnt/ExtraData/Devel/SDK/opendingux}/usr/bin/mipsel-linux-strip 2>/dev/null | head -1 || true)
 [ -n "$STRIP" ] && "$STRIP" "./Dingux/$GAME_DIR/rockbot_dingux.dge" || true
+
+# gmenu2x entry: copy it into the card's local/home/.gmenu2x/sections/games/ (the exec path is the one the Dingoo sees: /media/mmcblk0p1/...)
+mkdir -p "./Dingux/$GAME_DIR/gmenu2x_link"
+printf 'title=Rockbot %s\ndescription=Rockbot %s - Mega Man style platformer\nicon=/media/mmcblk0p1/local/games/Rockbot%s/rockbot.png\nexec=/media/mmcblk0p1/local/games/Rockbot%s/rockbot_dingux.dge\nclock=336\n' "$version_number" "$version_number" "$version_number" "$version_number" > "./Dingux/$GAME_DIR/gmenu2x_link/$GAME_DIR"
 
 rm -f "$OUT_ZIP"
 ( cd Dingux && zip -qr "$OUT_ZIP" "$GAME_DIR" )

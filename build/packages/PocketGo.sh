@@ -23,7 +23,7 @@ rsync -r --exclude=.svn ../shared "./pocketgo/$GAME_DIR/"
 rsync -r --exclude=.svn "../games/Rockbot$version_number" "./pocketgo/$GAME_DIR/games"
 
 cp "./pocketgo/$GAME_DIR/games/Rockbot$version_number/images/icon_32px.png" "./pocketgo/$GAME_DIR/rockbot.png"
-find "./pocketgo/$GAME_DIR" \( -name 'game*.sav' -o -name 'config*.sav' \) -delete
+find "./pocketgo/$GAME_DIR" \( -name 'game*.sav' -o -name 'config*.sav' -o -name 'errors.log' \) -delete # errors.log: a log of a run on this PC, not for the device
 
 # Strip the staged copy (the build tree keeps the debug info).
 STRIP=$(ls ${POCKETGO_SDK:-/mnt/ExtraData/Devel/SDK/PocketGo/output/host}/bin/*-strip 2>/dev/null | head -1 || true)
