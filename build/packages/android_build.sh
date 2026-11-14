@@ -95,16 +95,16 @@ fi
 export ANDROID_HOME="$ANDROID_BASE/SDK"
 NDK_REAL="$ANDROID_BASE/android-ndk-r29"
 # The commandergenius scripts write the NAME of the folder in ANDROID_NDK_HOME as Gradle's ndkVersion, and the Android Gradle plugin wants a
-# version number: with "android-ndk-r29" it warns "[CXX1103] Requested NDK version 'android-ndk-r29' could not be parsed", cannot find the NDK's
-# strip tool ("Unable to strip the following libraries") and packages the libraries as they are. So the NDK is reached through a link named
-# after its revision (from source.properties), which the plugin recognises.
+# version number: with "android-ndk-r29" it warns "[CXX1103] Requested NDK version 'android-ndk-r29' could not be parsed".
+# The plugin no longer reads ANDROID_NDK_HOME ("Not considering ANDROID_NDK_HOME because support was removed after deprecation period"):
+# it finds the NDK only as <SDK>/ndk/<revision>, android.ndkPath or local.properties. Without it Gradle cannot find llvm-strip ("Unable to
+# strip the following libraries"), packages the libraries as they are and the APK grows from ~45 MB to ~200 MB. So the NDK is linked into the
+# SDK as ndk/<revision> (the revision comes from source.properties), the place where sdkmanager would put it.
 NDK_REV="$(sed -n 's/^Pkg\.Revision *= *//p' "$NDK_REAL/source.properties" 2>/dev/null | head -n 1)"
-if [ -n "$NDK_REV" ]; then
-    NDK_LINKS="$SCRIPT_DIR/../../res/android-ndk"
-    mkdir -p "$NDK_LINKS" && ln -sfn "$NDK_REAL" "$NDK_LINKS/$NDK_REV"
-    export ANDROID_NDK_HOME="$(cd "$NDK_LINKS" && pwd)/$NDK_REV"
+if [ -n "$NDK_REV" ] && mkdir -p "$ANDROID_HOME/ndk" && ln -sfn "$NDK_REAL" "$ANDROID_HOME/ndk/$NDK_REV"; then
+    export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_REV"
 else
-    echo "WARNING: no Pkg.Revision in $NDK_REAL/source.properties, using the NDK folder name as the NDK version" >&2
+    echo "WARNING: could not link the NDK into $ANDROID_HOME/ndk/<revision>: Gradle will not find the NDK, the libraries stay unstripped" >&2
     export ANDROID_NDK_HOME="$NDK_REAL"
 fi
 # An NDK unpacked without its symbolic links has llvm-strip as a 12-byte text file: Gradle then cannot strip the libraries (see fix_ndk_links.sh).
