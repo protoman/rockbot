@@ -1,0 +1,16 @@
+diff --git a/project/jni/sdl-1.2/src/events/SDL_mouse.c b/project/jni/sdl-1.2/src/events/SDL_mouse.c
+index d68e22b3f..6e68adf9b 100644
+--- a/project/jni/sdl-1.2/src/events/SDL_mouse.c
++++ b/project/jni/sdl-1.2/src/events/SDL_mouse.c
+@@ -62,7 +62,10 @@ void SDL_MouseQuit(void)
+ void SDL_ResetMouse(void)
+ {
+ 	Uint8 i;
+-	for ( i = 0; i < sizeof(SDL_ButtonState)*8; ++i ) {
++	/* Rockbot: button numbers start at 1. The original loop started at 0, and SDL_BUTTON(0) shifts by -1, which is undefined
++	 * behaviour: clang 21 (NDK r29) then removes the whole function body, SDL_ResetMouse has no return and falls into the next
++	 * function (this crashed SDL_SetVideoMode on a 32-bit Fire TV Stick). */
++	for ( i = 1; i <= sizeof(SDL_ButtonState)*8; ++i ) {
+ 		if ( SDL_ButtonState & SDL_BUTTON(i) ) {
+ 			SDL_PrivateMouseButton(SDL_RELEASED, i, 0, 0);
+ 		}
