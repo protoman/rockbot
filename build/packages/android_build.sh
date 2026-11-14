@@ -239,10 +239,7 @@ case $response in
 			exit 1
 		fi
 		# the data zip is an asset of the package: without it the app says "Failed connecting to data_<version>.zip" and closes
-		if ! unzip -l "$ROCKDROIDDIR/$APK_NAME" | grep -q "assets/data_$VERSIONNAME.zip"; then
-			echo "ERROR: $APK_NAME does not contain assets/data_$VERSIONNAME.zip (the game data)" >&2
-			exit 1
-		fi
+		"$SCRIPT_DIR/check_android_data.sh" "$ROCKDROIDDIR/$APK_NAME" "$VERSIONNAME" "$version_number" || exit 1
 		# copy mappings.txt so we can use for later debugging
 		cp ./project/app/build/outputs/mapping/release/mapping.txt "$ROCKDROIDDIR/Rockbot${version_number}_mappings_$($FIRETV && echo FireTV_)$VERSIONNAME.txt"
 		# Google Play bundle (.aab): same native libraries and assets, built by Gradle from the project the APK came from.
@@ -263,6 +260,7 @@ case $response in
 				echo "ERROR: no keystore password for the bundle (see the APK message above)" >&2
 				exit 1
 			fi
+			"$SCRIPT_DIR/check_android_data.sh" "$ROCKDROIDDIR/$AAB_NAME" "$VERSIONNAME" "$version_number" || exit 1
 			echo "Bundle: $ROCKDROIDDIR/$AAB_NAME"
 		fi
 		# native debug symbols for Google Play (Play Console > release > Native debug symbols): the unstripped

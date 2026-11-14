@@ -173,6 +173,8 @@ if [[ ! -f "$OUT_APK" ]]; then
     exit 1
 fi
 
+"$REPO_ROOT/build/packages/check_android_data.sh" "$OUT_APK" "$VERSION_NAME" "$VERSION_NUMBER" || exit 1
+
 echo "✅ Build completed successfully"
 echo
 echo "APK:"
