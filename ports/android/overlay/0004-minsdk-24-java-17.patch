@@ -1,0 +1,37 @@
+The native code is built for android-24 (APP_PLATFORM in AndroidAppSettings.cfg: getifaddrs needs ifaddrs.h, Android 7.0), but the package
+declared minSdk 21: on Android 5.x/6.x it installed and then failed to load its libraries, and the NDK warned "APP_PLATFORM android-24 is
+higher than android:minSdkVersion 21". minSdk is now 24 (Gradle and manifest). The Java source/target level goes from 8 (obsolete, a warning
+with JDK 21) to 17. Applied by build/packages/android_build.sh like the other patches here.
+
+--- a/project/app/build-template.gradle	2026-11-14 16:43:54.923547446 -0300
++++ b/project/app/build-template.gradle	2026-11-14 16:43:54.929542443 -0300
+@@ -9,7 +9,7 @@
+ 
+     defaultConfig {
+         applicationId "net.olofson.ballfield"
+-        minSdk 21
++        minSdk 24
+         targetSdk 36
+     }
+ 
+@@ -27,8 +27,8 @@
+         }
+     }
+     compileOptions {
+-        sourceCompatibility JavaVersion.VERSION_1_8
+-        targetCompatibility JavaVersion.VERSION_1_8
++        sourceCompatibility JavaVersion.VERSION_17
++        targetCompatibility JavaVersion.VERSION_17
+     }
+ 
+     assetPacks = [":assetpack"] // ==ASSETPACK==
+--- a/project/AndroidManifestTemplate.xml	2026-11-14 16:43:54.925575815 -0300
++++ b/project/AndroidManifestTemplate.xml	2026-11-14 16:43:54.931826073 -0300
+@@ -99,6 +99,6 @@
+ 	<!-- ==GLES2== --> <uses-feature android:glEsVersion="0x00020000" required="true"/>
+ 	<!-- ==GLES3== --> <uses-feature android:glEsVersion="0x00030000" required="true"/>
+ 
+-	<uses-sdk android:minSdkVersion="21"/>
++	<uses-sdk android:minSdkVersion="24"/>
+ 
+ </manifest>
