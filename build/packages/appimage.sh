@@ -2,7 +2,7 @@
 # Linux x86_64 AppImage: builds natively (CMake, SDL2), assembles an AppDir with the game, its
 # data and the SDL libraries it needs, and packs it with appimagetool into
 # Rockbot<N>-<version>-x86_64.AppImage + .zsync (update information for AppImageUpdate)   (no 'Linux' in the name: appimage.github.io rejects it)
-# Usage: ./appimage.sh [1|2]     (asks which game if omitted)
+# Usage: ./appimage.sh [1|2|3]     (3 = both games; asks which game if omitted)
 #
 # appimagetool is kept in $LINUX_SDK (default /mnt/ExtraData/Devel/SDK/Linux) and downloaded
 # on first use. Set APPIMAGETOOL=/path/to/appimagetool to use your own copy. Without FUSE it is

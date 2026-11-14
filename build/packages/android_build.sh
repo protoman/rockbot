@@ -4,7 +4,7 @@
 #set -e
 
 # Native Android build (commandergenius / NDK / Gradle on this machine, no Docker).
-# Usage: ./android_build.sh [1|2] [--no-sign] [--no-aab]     (asks which game if omitted)
+# Usage: ./android_build.sh [1|2|3] [--no-sign] [--no-aab]     (3 = both games; asks which game if omitted)
 # Signing: the release APK is signed with ~/.android/my-release-key.keystore when
 # ANDROID_KEYSTORE_PASS is set or the password is in KWallet (entry apk-keystore, folder Rockbot; see common.sh),
 # or when run from a terminal, which prompts for the password;
@@ -24,11 +24,11 @@ FIRETV=false
 game=""
 for arg in "$@"; do
     case "$arg" in
-        1|2) game="$arg" ;;
+        1|2|3|[Aa][Ll][Ll]) game="$arg" ;;
         --no-sign) NO_SIGN=true ;;
         --no-aab) BUILD_AAB=false ;;
         --firetv) FIRETV=true; BUILD_AAB=false ;;
-        *) echo "Usage: $0 [1|2] [--no-sign] [--no-aab] [--firetv]" >&2; exit 1 ;;
+        *) echo "Usage: $0 [1|2|3] [--no-sign] [--no-aab] [--firetv]" >&2; exit 1 ;;
     esac
 done
 if $FIRETV; then PACKAGE_KIND="FireTV"; else PACKAGE_KIND="Android"; fi

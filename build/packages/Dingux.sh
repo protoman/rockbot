@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the Dingux package (CMake + Buildroot SDK) and zips it.
-# Usage: ./Dingux.sh [1|2]     (asks which game if omitted)
+# Usage: ./Dingux.sh [1|2|3]     (3 = both games; asks which game if omitted)
 # SDK location: see ../../build-dingux.sh (env OPEN_DINGUX_SDK).
 set -euo pipefail
 

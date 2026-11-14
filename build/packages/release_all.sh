@@ -92,7 +92,7 @@ if [ -z "$GAMES" ]; then
         echo "Which game(s) do you want to release?"
         echo "  1) Rockbot 1"
         echo "  2) Rockbot 2"
-        echo "  3) both"
+        echo "  3) All (Rockbot 1 and Rockbot 2)"
         read -r -p "Enter 1, 2 or 3: " choice
         case "$choice" in 1) GAMES=1 ;; 2) GAMES=2 ;; 3) GAMES=both ;; *) echo "Invalid choice" >&2; exit 1 ;; esac
     else

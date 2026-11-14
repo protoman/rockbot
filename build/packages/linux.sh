@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Linux x86_64 tarball: builds natively (CMake, SDL2) and creates Rockbot<N>_Linux_x64_<version>.tar.gz
-# Usage: ./linux.sh [1|2]     (asks which game if omitted)
+# Usage: ./linux.sh [1|2|3]     (3 = both games; asks which game if omitted)
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"

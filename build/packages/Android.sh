@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Android APK. Native build by default (commandergenius/NDK/Gradle on this machine, see
 # android_build.sh); set ANDROID_BUILD=docker to use the Docker build (../../build-android.sh).
-# Usage: ./Android.sh [1|2] [--no-sign] [--firetv]     (asks which game if omitted)
+# Usage: ./Android.sh [1|2|3] [--no-sign] [--firetv]     (3 = both games; asks which game if omitted)
 # --firetv builds the Fire TV (Amazon Appstore) package Rockbot<N>_FireTV_<version>.apk instead (native build only).
 # Creates Rockbot<N>_Android_<version>.apk (signed when the keystore password is available,
 # see android_build.sh).
@@ -13,7 +13,7 @@ source "$SCRIPT_DIR/common.sh"
 game="" ; extra=() ; kind="Android"
 for arg in "$@"; do
     case "$arg" in
-        1|2) game="$arg" ;;
+        1|2|3|[Aa][Ll][Ll]) game="$arg" ;;
         --firetv) kind="FireTV"; extra+=("$arg") ;;
         *) extra+=("$arg") ;;
     esac

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the PS2 package (CMake + ps2dev) and zips it.
-# Usage: ./PS2.sh [1|2]     (asks which game if omitted)
+# Usage: ./PS2.sh [1|2|3]     (3 = both games; asks which game if omitted)
 # PS2DEV selects the SDK (see ../../build-ps2.sh).
 set -euo pipefail
 

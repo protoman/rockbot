@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the PS Vita package (CMake + VitaSDK) and copies the VPK.
-# Usage: ./Vita.sh [1|2]     (asks which game if omitted)
+# Usage: ./Vita.sh [1|2|3]     (3 = both games; asks which game if omitted)
 # VITASDK selects the SDK (see ../../ports/vita/build.sh).
 set -euo pipefail
 

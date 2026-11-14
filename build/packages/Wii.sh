@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Nintendo Wii package for the Homebrew Channel: cross-builds boot.dol in Docker (devkitPro, see
 # ../../build-wii.sh) and creates Rockbot<N>_Wii_<version>.zip (unzip into the SD card root).
-# Usage: ./Wii.sh [1|2]     (asks which game if omitted)
+# Usage: ./Wii.sh [1|2|3]     (3 = both games; asks which game if omitted)
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"

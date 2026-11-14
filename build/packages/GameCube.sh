@@ -2,7 +2,7 @@
 # Nintendo GameCube package: cross-builds rockbot_gamecube.dol (devkitPro, see ../../build-gamecube.sh) and creates
 # Rockbot<N>_GameCube_<version>.zip. Unzip it into the root of the SD card (SD Gecko / SD2SP2); the
 # folder rockbot<N>/ holds rockbot_gamecube.dol and the game data. Run rockbot_gamecube.dol with Swiss or any DOL loader.
-# Usage: ./GameCube.sh [1|2]     (asks which game if omitted)
+# Usage: ./GameCube.sh [1|2|3]     (3 = both games; asks which game if omitted)
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the PocketGo package (CMake + Buildroot SDK) and zips it.
-# Usage: ./PocketGo.sh [1|2]     (asks which game if omitted)
+# Usage: ./PocketGo.sh [1|2|3]     (3 = both games; asks which game if omitted)
 # SDK location: see ../../build-pocketgo.sh (env POCKETGO_SDK).
 set -euo pipefail
 

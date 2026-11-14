@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the OpenPandora package (.pnd = squashfs image + PXML + icon) with the CMake build.
-# Usage: ./Pandora.sh [1|2]     (asks which game if omitted)
+# Usage: ./Pandora.sh [1|2|3]     (3 = both games; asks which game if omitted)
 # SDK/toolchain location: see ../../build-pandora.sh. Needs mksquashfs (squashfs-tools).
 set -euo pipefail
 

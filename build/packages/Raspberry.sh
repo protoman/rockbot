@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Raspberry Pi tarball (Raspberry Pi OS, SDL2): cross-builds in Docker (see ../../build-raspberry.sh)
 # and creates Rockbot<N>_RaspberryPi_<arch>_<version>.tar.gz
-# Usage: ./Raspberry.sh [1|2] [armhf|arm64]    (asks which game if omitted; armhf = 32-bit OS)
+# Usage: ./Raspberry.sh [1|2|3] [armhf|arm64]    (3 = both games; asks which game if omitted; armhf = 32-bit OS)
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
@@ -10,9 +10,9 @@ source "$SCRIPT_DIR/common.sh"
 game="" ; arch="armhf"
 for arg in "$@"; do
     case "$arg" in
-        1|2) game="$arg" ;;
+        1|2|3|[Aa][Ll][Ll]) game="$arg" ;;
         armhf|arm64) arch="$arg" ;;
-        *) echo "Usage: $0 [1|2] [armhf|arm64]" >&2; exit 1 ;;
+        *) echo "Usage: $0 [1|2|3] [armhf|arm64]" >&2; exit 1 ;;
     esac
 done
 choose_game "$game" || exit 1

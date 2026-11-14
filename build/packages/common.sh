@@ -12,12 +12,18 @@
 #   sync_version_header  writes the current version into file/version.h
 #   stage_game_data DEST   copies fonts, shared and games/Rockbot<N> (without
 #                          saves) into DEST; needs $version_number (see choose_game)
-#   choose_game [1|2]  sets $version_number (the game: 1 = Rockbot 1,
+#   choose_game [1|2|3]  sets $version_number (the game: 1 = Rockbot 1,
 #                      2 = Rockbot 2) and $VERSIONNAME; uses the argument if
-#                      given, otherwise asks.
+#                      given, otherwise asks. 3 (or "all") makes the packages of
+#                      both games: the calling script is run again for game 1 and
+#                      then for game 2, with its other arguments, and exits with
+#                      the result (it stops at the first game that fails).
 
 PKG_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VERSION_FILE="${ROCKBOT_VERSION_FILE:-$PKG_DIR/version_name.txt}"
+# The arguments of the script that sources this file ("source" without arguments keeps them): choose_game needs
+# them to run the script again for each game.
+PKG_SCRIPT_ARGS=("$@")
 
 get_version() {
     local v
@@ -70,20 +76,45 @@ stage_game_data() {
     find "$dest" \( -name 'game*.sav' -o -name 'config*.sav' -o -name 'errors.log' \) -delete
 }
 
+# Runs the calling script once per game (1, then 2) with the arguments it was started with, minus the game choice.
+# Never returns: exits with 0 when both succeed, otherwise with the status of the game that failed.
+choose_game_all() {
+    local script="$PKG_DIR/$(basename "${BASH_SOURCE[2]:-$0}")" arg game status
+    local rest=()
+    for arg in ${PKG_SCRIPT_ARGS[@]+"${PKG_SCRIPT_ARGS[@]}"}; do
+        case "${arg,,}" in 1|2|3|all) ;; *) rest+=("$arg") ;; esac
+    done
+    for game in 1 2; do
+        echo "=============== Rockbot $game ($(basename "$script")) ==============="
+        status=0
+        "$script" "$game" ${rest[@]+"${rest[@]}"} || status=$?
+        if [ "$status" -ne 0 ]; then
+            echo "Rockbot $game failed (exit $status), stopping: the package for the other game was not made" >&2
+            exit "$status"
+        fi
+    done
+    echo "Packages of Rockbot 1 and Rockbot 2 done"
+    exit 0
+}
+
 choose_game() {
     local choice="${1:-}"
     if [ -z "$choice" ]; then
         if [ ! -t 0 ]; then
-            echo "Game number required (1 or 2) when not running interactively" >&2
+            echo "Game number required (1, 2 or 3 = all) when not running interactively" >&2
             return 1
         fi
         echo "Which game are you building?"
         echo "  1) Rockbot 1"
         echo "  2) Rockbot 2"
-        read -r -p "Enter 1 or 2: " choice
+        echo "  3) All (Rockbot 1 and Rockbot 2)"
+        read -r -p "Enter 1, 2 or 3: " choice
     fi
+    case "${choice,,}" in
+        3|all) choose_game_all ;;
+    esac
     if [ "$choice" != "1" ] && [ "$choice" != "2" ]; then
-        echo "Invalid game number '$choice' (use 1 or 2)" >&2
+        echo "Invalid game number '$choice' (use 1, 2 or 3 = all)" >&2
         return 1
     fi
     version_number="$choice"

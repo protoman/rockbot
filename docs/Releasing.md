@@ -59,6 +59,7 @@ Notes:
 ## Adding a port
 
 1. `ports/<name>/build.sh [1|2]` builds and stages the package; `build/packages/<Name>.sh` calls it and writes `Rockbot<N>_<Name>_<version>.<ext>` (copy `Vita.sh`).
+   Every `build/packages/<Name>.sh` takes `1`, `2` or `3` (also `all`): `3` runs the script for Rockbot 1 and then Rockbot 2 (other arguments are passed on, it stops at the first failure); without an argument it asks, with option `3) All`. This is done by `choose_game` in `common.sh`, so a new script gets it by calling `choose_game`.
 2. Add `"<name>|./<Name>.sh"` to `TARGETS` in `build/packages/release_all.sh`.
 3. For `--docker`: add a stage `<name>` to `ports/docker/Dockerfile`, add it to `build/docker/build_images.sh` and `build/docker/run.sh`. The target then runs in the image `rockbot-<name>` automatically.
 4. Add a row to the table above and in `docs/Docker.md` and `docs/DockerImages.md`.

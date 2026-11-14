@@ -2,7 +2,7 @@
 # Linux x86_64 .deb (Debian/Ubuntu): builds natively (CMake, SDL2) and creates
 # Rockbot<N>_Linux_x64_<version>.deb, installing into /opt/rockbot<N> with a /usr/bin/rockbot<N>
 # launcher and a menu entry.
-# Usage: ./deb.sh [1|2]     (asks which game if omitted)
+# Usage: ./deb.sh [1|2|3]     (3 = both games; asks which game if omitted)
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"

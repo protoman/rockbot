@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the PSP package (CMake + pspdev SDK) and zips it.
-# Usage: ./PSP.sh [1|2]     (asks which game if omitted)
+# Usage: ./PSP.sh [1|2|3]     (3 = both games; asks which game if omitted)
 # PSPDEV selects the SDK (see ../../ports/psp/build.sh).
 set -euo pipefail
 
