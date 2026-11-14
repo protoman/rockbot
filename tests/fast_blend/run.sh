@@ -8,7 +8,9 @@
 #   sdl3_differential_test  the same against SDL3 (needs SDL3; skipped when pkg-config does not find it). Expected: the two layouts
 #                           without an alpha lane (XRGB8888/XBGR8888) differ, because SDL3 3.4.0 blends them wrongly when the
 #                           surface has no colour key (the red and green channels stay as they were); the self-check disables
-#                           the fast path for those, and the game's SDL3 surfaces are all ARGB8888.
+#                           the fast path for those, and the game's SDL3 surfaces are all ARGB8888. Fixed in SDL's main branch by
+#                           a4d62ea8 (libsdl-org/SDL issue #16711): with an SDL3 that has it these layouts should pass, and the
+#                           self-check then enables the fast path for them by itself.
 # Each prints its result and exits non-zero when something differs.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
