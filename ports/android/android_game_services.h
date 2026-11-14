@@ -37,10 +37,6 @@ public:
     void crash_handler(std::string log);
 
 private:
-    void check_button_size(SDL_Rect &dest_size, SDL_Rect &default_size);
-
-
-private:
      SDL_Rect original_dpad_pos;
      SDL_Rect original_pos_a;
 
