@@ -107,6 +107,8 @@ else
     echo "WARNING: no Pkg.Revision in $NDK_REAL/source.properties, using the NDK folder name as the NDK version" >&2
     export ANDROID_NDK_HOME="$NDK_REAL"
 fi
+# An NDK unpacked without its symbolic links has llvm-strip as a 12-byte text file: Gradle then cannot strip the libraries (see fix_ndk_links.sh).
+"$SCRIPT_DIR/fix_ndk_links.sh" "$NDK_REAL" || echo "WARNING: could not repair the NDK links, the libraries may stay unstripped" >&2
 # add NDK to path
 #export PATH=$PATH:$PELYA_ANDROID_SDK:$ANDROID_NDK_HOME/build:$ANDROID_HOME/build-tools/29.0.3
 export PATH=$PATH:$PELYA_ANDROID_SDK:$ANDROID_NDK_HOME/build:$ANDROID_HOME/build-tools/36.1.0
