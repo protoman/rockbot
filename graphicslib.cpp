@@ -1060,6 +1060,18 @@ void graphicsLib::set_surface_alpha_colorkey_no_rle(int alpha, graphicsLib_gSurf
     SDLL_SetAlpha(surface.get_surface(), SDL_SRCALPHA, alpha);
 }
 
+// Undoes set_surface_alpha(): the same state the image has when it is loaded (colour key, no RLE, no blending). Setting alpha 255 is not
+// the same: on SDL2 an RLE surface with a colour key drawn with alpha 255 shows the key colour as a solid box (the foreground clouds
+// when the performance mode went back to low while playing).
+void graphicsLib::set_surface_opaque_colorkey(graphicsLib_gSurface *surface)
+{
+    if (surface == NULL || surface->width <= 0 || surface->get_surface() == NULL) {
+        return;
+    }
+    SDLL_SetOpaqueColorKey(surface->get_surface(), SDLL_MapRGB(game_screen, COLORKEY_R, COLORKEY_G, COLORKEY_B));
+    surface->is_rle_enabled = false;
+}
+
 void graphicsLib::set_surface_alpha_nocolorkey(int alpha, graphicsLib_gSurface &surface)
 {
     SDLL_SetAlpha(surface.get_surface(), SDL_RLEACCEL|SDL_SRCALPHA, alpha);

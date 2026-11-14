@@ -63,6 +63,7 @@ public:
     void clear_maps_dynamic_background_list();
     void add_dynamic_background(std::string filename, int auto_scroll_mode, st_color bg_color);
     void set_dynamic_bg_alpha(std::string filename, int alpha);
+    void set_dynamic_bg_opaque(std::string filename); // back to the loaded state: colour key, no alpha
 
     graphicsLib_gSurface* get_dynamic_background(std::string filename);
     graphicsLib_gSurface* get_dynamic_foreground(std::string filename);

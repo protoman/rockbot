@@ -260,6 +260,11 @@ void SDLL_FreeSurface(SDL_Surface *surface);
 int SDLL_SetColorKey(SDL_Surface *surface, int flag, Uint32 key);
 
 /**
+ * @brief Puts a colour-keyed surface back to opaque: no RLE, no blending, alpha 255 (the key colour stays transparent).
+ */
+void SDLL_SetOpaqueColorKey(SDL_Surface *surface, Uint32 key);
+
+/**
  * @brief Blits a surface area to a destination surface.
  */
 int SDLL_BlitSurface(SDL_Surface *src, SDL_Rect *srcrect, SDL_Surface *dst, SDL_Rect *dstrect);

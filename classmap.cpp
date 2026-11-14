@@ -1446,7 +1446,12 @@ void classMap::update_foreground_alpha()
     if (first_time && wanted == 255) {
         return; // opaque from the start (low mode): leave the image as loaded, a plain colour-keyed copy (setting alpha 255 made the PSP draw the key colour)
     }
-    draw_lib.set_dynamic_bg_alpha(GameMediator::get_instance()->map_data[number].backgrounds[1].filename, wanted);
+    if (wanted == 255) {
+        // back to opaque after having been translucent: restore the loaded state (an alpha of 255 on the RLE-keyed surface draws the key colour)
+        draw_lib.set_dynamic_bg_opaque(GameMediator::get_instance()->map_data[number].backgrounds[1].filename);
+    } else {
+        draw_lib.set_dynamic_bg_alpha(GameMediator::get_instance()->map_data[number].backgrounds[1].filename, wanted);
+    }
 #ifdef PSP
     psp_platform::log("foreground layer: performance mode %d, map gfx %d%% -> alpha %d", mode, gfx, wanted);
 #endif

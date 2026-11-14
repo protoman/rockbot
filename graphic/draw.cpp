@@ -1218,6 +1218,16 @@ void draw::set_dynamic_bg_alpha(string filename, int alpha)
 }
 
 
+void draw::set_dynamic_bg_opaque(string filename)
+{
+    std::map<std::string, graphicsLib_gSurface>::iterator it = maps_dynamic_background_list.find(filename);
+    if (it == maps_dynamic_background_list.end()) {
+        return;
+    }
+    graphLib.set_surface_opaque_colorkey(&it->second);
+}
+
+
 void draw::show_hud(int hp, int player_n, int selected_weapon, int selected_weapon_value)
 {
     if (game_data.game_style == GAME_STYLE_VINTAGE) {

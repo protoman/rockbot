@@ -235,6 +235,15 @@ int SDLL_SetColorKey(SDL_Surface *surface, int flag, Uint32 key)
 	return res;
 }
 
+// back to a plain opaque colour-keyed surface (no RLE, no blending, alpha 255), as it is when loaded
+void SDLL_SetOpaqueColorKey(SDL_Surface *surface, Uint32 key)
+{
+	SDL_SetSurfaceRLE(surface, false);
+	SDL_SetSurfaceAlphaMod(surface, 255);
+	SDL_SetSurfaceBlendMode(surface, SDL_BLENDMODE_NONE);
+	SDL_SetSurfaceColorKey(surface, true, key);
+}
+
 int SDLL_BlitSurface(SDL_Surface *src, SDL_Rect *srcrect, SDL_Surface *dst, SDL_Rect *dstrect)
 {
 #ifdef ROCKBOT_SDL3_FAST_ALPHA
@@ -876,6 +885,16 @@ int SDLL_SetColorKey(SDL_Surface *surface, int flag, Uint32 key)
 	return res;
 }
 
+// back to a plain opaque colour-keyed surface (no RLE, no blending, alpha 255), as it is when loaded. An RLE surface with a colour key
+// that is drawn with alpha 255 shows the key colour as a solid box on SDL2, so just setting the alpha back to 255 is not enough.
+void SDLL_SetOpaqueColorKey(SDL_Surface *surface, Uint32 key)
+{
+	SDL_SetSurfaceRLE(surface, 0);
+	SDL_SetSurfaceAlphaMod(surface, 255);
+	SDL_SetSurfaceBlendMode(surface, SDL_BLENDMODE_NONE);
+	SDL_SetColorKey(surface, SDL_TRUE, key);
+}
+
 int SDLL_BlitSurface(SDL_Surface *src, SDL_Rect *srcrect, SDL_Surface *dst, SDL_Rect *dstrect)
 {
 #ifdef ROCKBOT_SDL2_FAST_ALPHA
@@ -1323,6 +1342,13 @@ int SDLL_SetColorKey(SDL_Surface *surface, int flag, Uint32 key)
 	flag &= ~SDL_RLEACCEL; // no RLE on PS3 (see SDLL_DisplayFormat)
 #endif
 	return SDL_SetColorKey(surface, flag, key);
+}
+
+// back to a plain opaque colour-keyed surface (no RLE, no alpha blending), as it is when loaded
+void SDLL_SetOpaqueColorKey(SDL_Surface *surface, Uint32 key)
+{
+	SDL_SetAlpha(surface, 0, 255);
+	SDL_SetColorKey(surface, SDL_SRCCOLORKEY, key);
 }
 
 #ifdef PS3
