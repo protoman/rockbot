@@ -104,6 +104,11 @@ case $response in
 		#read -p "Press any key to continue..." -n1 -s
 		#copy data
 		rm -r -f ./Android
+		if [ -e ./Android ]; then
+			echo "ERROR: cannot remove $(pwd)/Android (owned by root? a Docker build creates it as root): the game data would be left out of the package." >&2
+			echo "       Remove it first, e.g.: docker run --rm --entrypoint /bin/rm -v \"\$PWD\":/w rockbot-android:latest -rf /w/Android" >&2
+			exit 1
+		fi
 		mkdir ./Android
 		mkdir ./Android/data
 		mkdir ./Android/data/games
@@ -128,6 +133,10 @@ case $response in
 		fi
 		rm $PELYA_ANDROID_SDK/project/jni/application/rockbot/AndroidData/*.zip
 		cp ./data_$VERSIONNAME.zip $PELYA_ANDROID_SDK/project/jni/application/rockbot/AndroidData/
+		if [ ! -s "$PELYA_ANDROID_SDK/project/jni/application/rockbot/AndroidData/data_$VERSIONNAME.zip" ]; then
+			echo "ERROR: the game data zip data_$VERSIONNAME.zip was not made or not copied into the Android project: the app would try to download it." >&2
+			exit 1
+		fi
 		#copy splashscreen (from selected game folder)
 		cp "$LOGO_SRC" $PELYA_ANDROID_SDK/project/jni/application/src/AndroidData/logo.png
 		# Android TV / Fire TV banner (320x180, shown in the TV launcher); the source folder is the repository root
@@ -227,6 +236,11 @@ case $response in
 		fi
 		if [ ! -s "$ROCKDROIDDIR/$APK_NAME" ]; then
 			echo "ERROR: the Android build did not produce $APK_NAME (see the compiler errors above)" >&2
+			exit 1
+		fi
+		# the data zip is an asset of the package: without it the app says "Failed connecting to data_<version>.zip" and closes
+		if ! unzip -l "$ROCKDROIDDIR/$APK_NAME" | grep -q "assets/data_$VERSIONNAME.zip"; then
+			echo "ERROR: $APK_NAME does not contain assets/data_$VERSIONNAME.zip (the game data)" >&2
 			exit 1
 		fi
 		# copy mappings.txt so we can use for later debugging
