@@ -77,22 +77,49 @@ int main(int argc, char **argv)
         expect_rect(L.hit[CTRL_DPAD], -189, 474, 756, 756, "dpad");
         expect_rect(L.hit[CTRL_R], 2022, -75, 378, 378, "R");
         expect_rect(L.hit[CTRL_JUMP], 2022, 777, 378, 378, "jump");
-        expect_rect(L.hit[CTRL_ATTACK], 1644, 777, 378, 378, "attack");
-        expect_rect(L.hit[CTRL_SHIELD], 2022, 399, 378, 378, "shield");
-        expect_rect(L.hit[CTRL_DASH], 1644, 399, 378, 378, "dash");
+        expect_rect(L.hit[CTRL_ATTACK], 1707, 777, 378, 378, "attack");
+        expect_rect(L.hit[CTRL_SHIELD], 2022, 462, 378, 378, "shield");
+        expect_rect(L.hit[CTRL_DASH], 1707, 462, 378, 378, "dash");
         expect_rect(L.draw[CTRL_JUMP], 2136, 891, 151, 151, "jump drawn (40 %)");
         expect_rect(L.dpad_extended, -567, 96, 1512, 1512, "dpad extended");
     }
-    // --- sizes and spacing: small = 1.0, big = 1.4; spacing 0 = 0.8 (the buttons overlap), 2 = 1.2
+    // --- sizes and spacing: small = 1.0, big = 1.4; spacing 0 = 0.8, 2 = 1.2 of the small button size (315): the distance between the buttons
     {
         Layout small = compute_layout(2400, 1080, 0, 1);
         CHECK(small.hit[CTRL_JUMP].w == 315);
         Layout big = compute_layout(2400, 1080, 2, 1);
         CHECK(big.hit[CTRL_JUMP].w == 441);
         Layout tight = compute_layout(2400, 1080, 1, 0), wide = compute_layout(2400, 1080, 1, 2);
-        CHECK(tight.hit[CTRL_JUMP].x - tight.hit[CTRL_ATTACK].x == (int)(378 * 0.8));
-        CHECK(wide.hit[CTRL_JUMP].x - wide.hit[CTRL_ATTACK].x == (int)(378 * 1.2));
+        CHECK(tight.hit[CTRL_JUMP].x - tight.hit[CTRL_ATTACK].x == (int)(315 * 0.8));
+        CHECK(wide.hit[CTRL_JUMP].x - wide.hit[CTRL_ATTACK].x == (int)(315 * 1.2));
         CHECK(compute_layout(2400, 1080, 7, 9).hit[CTRL_JUMP].w == 378); // out of range = medium, spacing 1
+        // the distance between the buttons depends on the spacing only, not on the size
+        for (int spacing = 0; spacing < 4; spacing++) {
+            const int expected = (int)(315 * (spacing == 0 ? 0.8 : spacing == 1 ? 1.0 : spacing == 2 ? 1.2 : 1.4));
+            for (int size = 0; size < 3; size++) {
+                Layout L = compute_layout(2400, 1080, size, spacing);
+                CHECK(L.hit[CTRL_JUMP].x - L.hit[CTRL_ATTACK].x == expected);
+                CHECK(L.hit[CTRL_JUMP].y - L.hit[CTRL_SHIELD].y == expected);
+                CHECK(L.hit[CTRL_ATTACK].x == L.hit[CTRL_DASH].x && L.hit[CTRL_SHIELD].y == L.hit[CTRL_DASH].y);
+            }
+        }
+        // where the touch areas overlap (big size, small spacing) a finger on the middle of a button presses that button
+        {
+            controls c;
+            c.set_screen(2400, 1080);
+            c.set_options(2, 0);
+            const Layout &L = c.layout();
+            const Control buttons[4] = { CTRL_JUMP, CTRL_ATTACK, CTRL_SHIELD, CTRL_DASH };
+            const Output outs[4] = { OUT_JUMP, OUT_ATTACK, OUT_SHIELD, OUT_DASH };
+            for (int i = 0; i < 4; i++) {
+                const Rect &d = L.draw[buttons[i]];
+                c.release_all();
+                c.handle_event(finger(SDL_FINGERDOWN, 1, d.x + d.w / 2, d.y + d.h / 2, 2400, 1080));
+                for (int j = 0; j < 4; j++) {
+                    CHECK(c.output(outs[j]) == (i == j));
+                }
+            }
+        }
     }
     // --- the right side holds the buttons, the left side the D-pad: on any wide screen
     {

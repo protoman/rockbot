@@ -78,7 +78,8 @@ Layout compute_layout(int screen_w, int screen_h, int size_level, int spacing_le
     const float m = SIZE_MULTI[size_level];
     const double sp = SPACING_MULTI[spacing_level];
 
-    const int s = screen_h * 7 / 8 / 3;       // button size before the multiplier
+    const int s = screen_h * 7 / 8 / 3;       // button size before the multiplier (the small size)
+    const int step = (int)(s * sp);           // distance between the buttons: from the small size, so a bigger size does not move the buttons apart
     const int bw = (int)(s * m);
     const int bh = bw;
     const int spacer_w = bw / 5;
@@ -93,8 +94,8 @@ Layout compute_layout(int screen_w, int screen_h, int size_level, int spacing_le
     L.hit[CTRL_DPAD] = { -bw / 2, screen_h - dw + spacer_h * 2, dw, dw };
     L.hit[CTRL_R] = { screen_w - bw, -spacer_h, bw, bh };
     L.hit[CTRL_JUMP] = { L.hit[CTRL_R].x, screen_h - bh + spacer_h, bw, bh };
-    L.hit[CTRL_ATTACK] = { L.hit[CTRL_JUMP].x - (int)(bw * sp), L.hit[CTRL_JUMP].y, bw, bh };
-    L.hit[CTRL_SHIELD] = { L.hit[CTRL_JUMP].x, L.hit[CTRL_JUMP].y - (int)(bh * sp), bw, bh };
+    L.hit[CTRL_ATTACK] = { L.hit[CTRL_JUMP].x - step, L.hit[CTRL_JUMP].y, bw, bh };
+    L.hit[CTRL_SHIELD] = { L.hit[CTRL_JUMP].x, L.hit[CTRL_JUMP].y - step, bw, bh };
     L.hit[CTRL_DASH] = { L.hit[CTRL_ATTACK].x, L.hit[CTRL_SHIELD].y, bw, bh };
 
     for (int i = 0; i < CTRL_COUNT; i++) {
@@ -166,10 +167,22 @@ void controls::set_visible(bool visible)
 
 Control controls::hit_test(int x, int y) const
 {
-    for (int c = CTRL_JUMP; c <= CTRL_R; c++) { // buttons first, in Pelya's order (0..5); where they overlap the first one wins
-        if (_layout.hit[c].contains(x, y)) {
-            return (Control)c;
+    // buttons first; where their touch areas overlap (big size with small spacing) the button whose centre is nearest wins
+    Control best = CTRL_NONE;
+    long best_distance = 0;
+    for (int c = CTRL_JUMP; c <= CTRL_R; c++) {
+        const Rect &h = _layout.hit[c];
+        if (h.contains(x, y)) {
+            const long dx = x - (h.x + h.w / 2), dy = y - (h.y + h.h / 2);
+            const long distance = dx * dx + dy * dy;
+            if (best == CTRL_NONE || distance < best_distance) {
+                best = (Control)c;
+                best_distance = distance;
+            }
         }
+    }
+    if (best != CTRL_NONE) {
+        return best;
     }
     if (_layout.hit[CTRL_DPAD].contains(x, y)) {
         return CTRL_DPAD;
