@@ -15,15 +15,16 @@
 # --firetv builds the Fire TV (Amazon Appstore) package instead: the same game with the LEANBACK_LAUNCHER entry
 # (ports/android/overlay-firetv/), output Rockbot<N>_FireTV_<version>.apk; no bundle, no symbols zip.
 # The default (Google Play) build has no TV launcher entry, so it is not a Google TV / Android TV app.
-# --sdl2 builds with Pelya's SDL2 port instead of SDL 1.2 (experimental): output Rockbot<N>_<Android|FireTV>_SDL2_<version>.apk. Pelya's SDL2 has no
-# overlay screen buttons, so this is for Fire TV (remote and game pad) until the game has its own touch controls.
+# SDL2 (Pelya's SDL2 port) is the default for --firetv; --sdl1 builds the Fire TV package with SDL 1.2 (Rockbot<N>_FireTV_SDL1_<version>.apk).
+# The Android (phone) package is SDL 1.2 unless --sdl2 is given (Rockbot<N>_Android_SDL2_<version>.apk): Pelya's SDL2 has no overlay screen buttons,
+# so phones wait for the game's own touch controls.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/common.sh"
 
 NO_SIGN=false
 BUILD_AAB=true
 FIRETV=false
-SDL2=false
+SDL2_OPT=""
 game=""
 for arg in "$@"; do
     case "$arg" in
@@ -31,12 +32,17 @@ for arg in "$@"; do
         --no-sign) NO_SIGN=true ;;
         --no-aab) BUILD_AAB=false ;;
         --firetv) FIRETV=true; BUILD_AAB=false ;;
-        --sdl2) SDL2=true ;;
-        *) echo "Usage: $0 [1|2|3] [--no-sign] [--no-aab] [--firetv] [--sdl2]" >&2; exit 1 ;;
+        --sdl2) SDL2_OPT=yes ;;
+        --sdl1) SDL2_OPT=no ;;
+        *) echo "Usage: $0 [1|2|3] [--no-sign] [--no-aab] [--firetv] [--sdl2|--sdl1]" >&2; exit 1 ;;
     esac
 done
 if $FIRETV; then PACKAGE_KIND="FireTV"; else PACKAGE_KIND="Android"; fi
-$SDL2 && PACKAGE_KIND="${PACKAGE_KIND}_SDL2"
+# SDL2 is the default for Fire TV (remote and game pad need no touch controls); the Android (phone) package stays on SDL 1.2 until the game has its own
+# touch controls. The name of the package only says so when it is not the default: ..._FireTV_SDL1_..., ..._Android_SDL2_...
+if [ -z "$SDL2_OPT" ]; then if $FIRETV; then SDL2_OPT=yes; else SDL2_OPT=no; fi; fi
+if [ "$SDL2_OPT" = yes ]; then SDL2=true; else SDL2=false; fi
+if $FIRETV; then $SDL2 || PACKAGE_KIND="${PACKAGE_KIND}_SDL1"; else $SDL2 && PACKAGE_KIND="${PACKAGE_KIND}_SDL2"; fi
 
 # One build at a time: every build uses the same commandergenius project (its app/build, obj and libs folders), and a second one deletes or
 # overwrites the files the first is still using (a bundle build failed with "finalBundleFile ... doesn't exist" because of that).
