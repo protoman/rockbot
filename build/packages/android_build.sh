@@ -284,7 +284,7 @@ case $response in
 		# build release
 		./build.sh rockbot release
 		APK_NAME="Rockbot${version_number}_${PACKAGE_KIND}_$VERSIONNAME.apk"
-		rm -f "$ROCKDROIDDIR/$APK_NAME"
+		rm -f "$ROCKDROIDDIR/$APK_NAME" "$ROCKDROIDDIR/${APK_NAME%.apk}_UNSIGNED.apk"
 		cp ./project/app/build/outputs/apk/release/app-release-unsigned.apk "$ROCKDROIDDIR/TEMP_$APK_NAME"
 		# remove as assinaturas do Android (caso haja alguma, por engano)
 		zip -d "$ROCKDROIDDIR/TEMP_$APK_NAME" 'META-INF/*'
@@ -294,8 +294,15 @@ case $response in
 		# assina o APK (v1 + v2)
 		KEYSTORE="${ANDROID_KEYSTORE:-$HOME/.android/my-release-key.keystore}"
 		$NO_SIGN || android_keystore_password || true   # KWallet when the variable is not set (common.sh)
-		if $NO_SIGN || [ ! -f "$KEYSTORE" ]; then
-			echo "Leaving the APK unsigned (--no-sign or no keystore at $KEYSTORE)"
+		if $NO_SIGN; then
+			# Android refuses an unsigned APK ("the package looks invalid"): the name says so, so it cannot be mistaken for an installable one
+			mv -f "$ROCKDROIDDIR/$APK_NAME" "$ROCKDROIDDIR/${APK_NAME%.apk}_UNSIGNED.apk"
+			APK_NAME="${APK_NAME%.apk}_UNSIGNED.apk"
+			echo "Leaving the APK unsigned (--no-sign): $APK_NAME cannot be installed until it is signed (./android_sign.sh $APK_NAME)"
+		elif [ ! -f "$KEYSTORE" ]; then
+			echo "ERROR: the release keystore $KEYSTORE does not exist, so the APK cannot be signed and Android would refuse to install it." >&2
+			echo "       Set ANDROID_KEYSTORE to the keystore, or build with --no-sign to get an unsigned package (named ..._UNSIGNED.apk)." >&2
+			exit 1
 		elif [ -n "${ANDROID_KEYSTORE_PASS:-}" ]; then
 			apksigner sign --ks "$KEYSTORE" --ks-pass env:ANDROID_KEYSTORE_PASS --v1-signing-enabled true --v2-signing-enabled true "$ROCKDROIDDIR/$APK_NAME"
 		elif [ -t 0 ]; then
@@ -314,6 +321,10 @@ case $response in
 		fi
 		# the data zip is an asset of the package: without it the app says "Failed connecting to data_<version>.zip" and closes
 		"$SCRIPT_DIR/check_android_data.sh" "$ROCKDROIDDIR/$APK_NAME" "$VERSIONNAME" "$version_number" || exit 1
+		# the package can be installed: valid zip, the game library, version, zip-aligned and signed (unsigned only with --no-sign)
+		APK_CHECK_ARGS=(--version "$VERSIONNAME")
+		$NO_SIGN && APK_CHECK_ARGS+=(--allow-unsigned)
+		"$SCRIPT_DIR/check_android_apk.sh" "$ROCKDROIDDIR/$APK_NAME" "${APK_CHECK_ARGS[@]}" || exit 1
 		# copy mappings.txt so we can use for later debugging
 		cp ./project/app/build/outputs/mapping/release/mapping.txt "$ROCKDROIDDIR/Rockbot${version_number}_mappings_$($FIRETV && echo FireTV_)$VERSIONNAME.txt"
 		# Google Play bundle (.aab): same native libraries and assets, built by Gradle from the project the APK came from.
@@ -326,8 +337,13 @@ case $response in
 			( cd "$PELYA_ANDROID_SDK/project" && ../copyAssets.sh pack-binaries-bundle "app/build/outputs/bundle/releaseWithDebugInfo/app-releaseWithDebugInfo.aab" )
 			rm -f "$ROCKDROIDDIR/$AAB_NAME"
 			cp "$AAB_BUILT" "$ROCKDROIDDIR/$AAB_NAME"
-			if $NO_SIGN || [ ! -f "$KEYSTORE" ]; then
-				echo "Leaving the bundle unsigned (--no-sign or no keystore); sign it with ./android_sign.sh $AAB_NAME"
+			if $NO_SIGN; then
+				mv -f "$ROCKDROIDDIR/$AAB_NAME" "$ROCKDROIDDIR/${AAB_NAME%.aab}_UNSIGNED.aab"
+				AAB_NAME="${AAB_NAME%.aab}_UNSIGNED.aab"
+				echo "Leaving the bundle unsigned (--no-sign): $AAB_NAME is not accepted by Google Play until it is signed (./android_sign.sh $AAB_NAME)"
+			elif [ ! -f "$KEYSTORE" ]; then
+				echo "ERROR: the release keystore $KEYSTORE does not exist, so the bundle cannot be signed" >&2
+				exit 1
 			elif [ -n "${ANDROID_KEYSTORE_PASS:-}" ]; then
 				sign_aab "$ROCKDROIDDIR/$AAB_NAME" "$KEYSTORE" || exit 1
 			else

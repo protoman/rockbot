@@ -32,4 +32,6 @@ if [ "${ANDROID_BUILD:-native}" = "docker" ]; then
 else
     ./android_build.sh "$version_number" "${extra[@]+"${extra[@]}"}"
 fi
-echo "Package: $PWD/Rockbot${version_number}_${kind}_${VERSIONNAME}.apk"
+suffix=""
+for a in "${extra[@]+"${extra[@]}"}"; do [ "$a" = "--no-sign" ] && suffix="_UNSIGNED"; done   # --no-sign: android_build.sh names the file ..._UNSIGNED.apk
+echo "Package: $PWD/Rockbot${version_number}_${kind}_${VERSIONNAME}${suffix}.apk"

@@ -31,7 +31,11 @@ if ! android_keystore_password; then
 fi
 for apk in "$@"; do
     case "$apk" in
-        *.aab) sign_aab "$apk" "$KEYSTORE"; continue ;;
+        *.aab)
+            sign_aab "$apk" "$KEYSTORE"
+            # ..._UNSIGNED.aab (android_build.sh --no-sign) gets its normal name once it is signed
+            if [ "${apk%_UNSIGNED.aab}.aab" != "$apk" ]; then mv -f "$apk" "${apk%_UNSIGNED.aab}.aab"; echo "Renamed to ${apk%_UNSIGNED.aab}.aab"; fi
+            continue ;;
     esac
     tmp="$(mktemp -d)"
     cp "$apk" "$tmp/in.apk"
@@ -40,7 +44,11 @@ for apk in "$@"; do
     apksigner sign --ks "$KEYSTORE" --ks-pass env:ANDROID_KEYSTORE_PASS \
         --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true "$tmp/aligned.apk"
     apksigner verify --print-certs "$tmp/aligned.apk" | grep -E "certificate SHA-256" | head -1
-    mv -f "$tmp/aligned.apk" "$apk"
+    # a file named ..._UNSIGNED.apk (made by android_build.sh --no-sign) gets its normal name once it is signed
+    out="${apk%_UNSIGNED.apk}.apk"
+    mv -f "$tmp/aligned.apk" "$out"
+    [ "$out" = "$apk" ] || rm -f "$apk"
     rm -rf "$tmp"
-    echo "Signed: $apk"
+    echo "Signed: $out"
+    "$(dirname "${BASH_SOURCE[0]}")/check_android_apk.sh" "$out" || exit 1
 done
