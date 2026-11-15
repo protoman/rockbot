@@ -46,6 +46,7 @@
 #ifndef SDL2
 #include <SDL_screenkeyboard.h>
 #endif
+#include "file/save_import.h"
 #include "ports/android/android_game_services.h"
 #elif OSX
 #include <mach-o/dyld.h>
@@ -526,6 +527,11 @@ int main(int argc, char *argv[])
     fflush(stdout);
 
     PS3_STEP("main: save folder is", SAVEPATH.c_str());
+
+#if defined(ANDROID) && defined(SDL2)
+    // the saves of the SDL 1.2 build are in the external app folder, this build runs in the private one: copy them once
+    save_import::import_sdl12_saves(SAVEPATH);
+#endif
 
 #ifndef PLAYSTATION2
     PS3_STEP("main: about to load the config", NULL);
