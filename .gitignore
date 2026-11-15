@@ -130,3 +130,7 @@ build/rockbot_*
 
 # Fire TV banner copied into the repository root by the Android build
 /banner.png
+
+# written into the repository by every Android build (Pelya's application/src is a symlink to this folder): not source files
+/AndroidAppSettings.cfg
+/android/AndroidAppSettings.cfg
