@@ -5,7 +5,7 @@ ROCKBOT
 -------------------------------------------------------------------------------------------------------------------------------
 
 Add support for FireTV Stick Android
-    # DONE in code (not tried on a device yet): LEANBACK_LAUNCHER entry + TV banner only in the Fire TV package (android_build.sh --firetv, ports/android/overlay-firetv), remote keys
+    # DONE in code (not tried on a device yet): LEANBACK_LAUNCHER entry + TV banner only in the Fire TV package (android.sh --firetv, ports/android/overlay-firetv), remote keys
     # (RedefinedKeys in build/packages/files/android/AndroidAppSettings.cfg + android_remote_key in inputlib.cpp), see README.
 -------------------------------------------------------------------------------------------------------------------------------
 

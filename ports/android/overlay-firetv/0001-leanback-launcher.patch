@@ -5,7 +5,7 @@
  				<category android:name="android.intent.category.MULTIWINDOW_LAUNCHER" /> <!-- Samsung's multiwindow -->
  				<action android:name="com.sec.android.airview.HOVER" /> <!-- Stupid Samsung requires their own intent for finger-hover events -->
 -				<!-- <category android:name="android.intent.category.LEANBACK_LAUNCHER" /> --> <!-- Android TV requires this -->
-+				<category android:name="android.intent.category.LEANBACK_LAUNCHER" /> <!-- Fire TV lists the app in its launcher with this; only in the Fire TV build (android_build.sh, Fire TV option) -->
++				<category android:name="android.intent.category.LEANBACK_LAUNCHER" /> <!-- Fire TV lists the app in its launcher with this; only in the Fire TV build (android.sh --firetv) -->
  				<category android:name="tv.ouya.intent.category.GAME" /> <!-- For that one user who still got an OUYA in his living room and won't throw it away just because someone else decides that it's dead -->
  			</intent-filter>
  			<!-- ==OPENFILE== --> <intent-filter>

@@ -173,9 +173,9 @@ if [[ ! -f "$OUT_APK" ]]; then
     exit 1
 fi
 
-"$REPO_ROOT/build/packages/check_android_data.sh" "$OUT_APK" "$VERSION_NAME" "$VERSION_NUMBER" || exit 1
+"$REPO_ROOT/build/packages/android.sh" check-data "$OUT_APK" "$VERSION_NAME" "$VERSION_NUMBER" || exit 1
 # an unsigned APK is refused by Android ("the package looks invalid"): with --no-sign (or no keystore) the file is named ..._UNSIGNED.apk;
-# android_sign.sh signs it and gives it the normal name. Every APK is checked: signed (unless unsigned on purpose), aligned, right version.
+# "android.sh sign" signs it and gives it the normal name. Every APK is checked: signed (unless unsigned on purpose), aligned, right version.
 APK_CHECK_ARGS=(--version "$VERSION_NAME")
 if $NO_SIGN || { [[ ! -f "$ANDROID_KEYSTORE" ]] && [[ "$BUILD_TYPE" == "release" ]]; }; then
     APK_CHECK_ARGS+=(--allow-unsigned)
@@ -183,7 +183,7 @@ if $NO_SIGN || { [[ ! -f "$ANDROID_KEYSTORE" ]] && [[ "$BUILD_TYPE" == "release"
     mv -f "$OUT_APK" "$UNSIGNED_APK"
     OUT_APK="$UNSIGNED_APK"
 fi
-"$REPO_ROOT/build/packages/check_android_apk.sh" "$OUT_APK" "${APK_CHECK_ARGS[@]}" || exit 1
+"$REPO_ROOT/build/packages/android.sh" check "$OUT_APK" "${APK_CHECK_ARGS[@]}" || exit 1
 
 echo "✅ Build completed successfully"
 echo

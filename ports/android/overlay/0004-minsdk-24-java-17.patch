@@ -1,7 +1,7 @@
 The native code is built for android-24 (APP_PLATFORM in AndroidAppSettings.cfg: getifaddrs needs ifaddrs.h, Android 7.0), but the package
 declared minSdk 21: on Android 5.x/6.x it installed and then failed to load its libraries, and the NDK warned "APP_PLATFORM android-24 is
 higher than android:minSdkVersion 21". minSdk is now 24 (Gradle and manifest). The Java source/target level goes from 8 (obsolete, a warning
-with JDK 21) to 17. Applied by build/packages/android_build.sh like the other patches here.
+with JDK 21) to 17. Applied by build/packages/android.sh like the other patches here.
 
 --- a/project/app/build-template.gradle	2026-11-14 16:43:54.923547446 -0300
 +++ b/project/app/build-template.gradle	2026-11-14 16:43:54.929542443 -0300

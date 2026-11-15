@@ -167,7 +167,7 @@ application submodules). The Rockbot changes (button images, manifest and `Globa
 
 To move to a newer commandergenius: change `COMMANDERGENIUS_COMMIT` in the Dockerfile, check that the patches
 still apply, rebuild the image (`build/docker/build_images.sh android`) and test the APK. The APK is signed
-with your own keystore when you release (`build/packages/android_build.sh`).
+with your own keystore when you release (`build/packages/android.sh`).
 
 ## Backup and restore
 

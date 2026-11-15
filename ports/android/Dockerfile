@@ -1,5 +1,5 @@
 # Android build image: JDK, Android SDK, NDK and the commandergenius (SDL for Android) project,
-# built from scratch. The layout matches build/packages/android_build.sh (ANDROID_BASE):
+# built from scratch. The layout matches build/packages/android.sh (ANDROID_BASE):
 #   $ANDROID_BASE/commandergenius, $ANDROID_BASE/SDK, $ANDROID_BASE/android-ndk-r29
 # commandergenius comes straight from Pelya's repository (pelya/commandergenius) at a pinned commit; the
 # Rockbot changes (button images, manifest/Globals tweaks, libmikmod 64-bit fix) are patches in

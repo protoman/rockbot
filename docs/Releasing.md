@@ -33,7 +33,7 @@ All take the game number (`1` or `2`) as the first argument (they ask when it is
 | GameCube | `GameCube.sh` | `.zip` (SD card root) | same devkitPro as the Wii (`.../SDK/Wii`); Wii port with `-DGAMECUBE` |
 | Linux x64 | `linux.sh` / `deb.sh` / `appimage.sh` | `.tar.gz` / `.deb` / `.AppImage` | host g++ + SDL2 dev packages |
 | Windows | `win32.sh [1\|2] [sdl2\|sdl3] [x86_64\|i686]` | `_Win64_.zip` / `_Win32_.zip` | llvm-mingw (`.../SDK/Windows`) |
-| Android | `Android.sh [1\|2\|3] [--no-sign] [--no-aab] [--firetv] [--sdl1\|--sdl2]` | `.apk`, `.aab`, symbols `.zip`; `--firetv`: `_FireTV_.apk` (SDL2; `--sdl1`: `_FireTV_SDL1_.apk`); `--sdl2` on the phone package: `_Android_SDL2_` | commandergenius + NDK r29 + Gradle (`.../SDK/Android`) |
+| Android | `android.sh [1\|2\|3] [--no-sign] [--no-aab] [--firetv] [--sdl1\|--sdl2]` | `.apk`, `.aab`, symbols `.zip`; `--firetv`: `_FireTV_.apk` (SDL2; `--sdl1`: `_FireTV_SDL1_.apk`); `--sdl2` on the phone package: `_Android_SDL2_` | commandergenius + NDK r29 + Gradle (`.../SDK/Android`) |
 | Raspberry Pi | `Raspberry.sh [1\|2] [armhf\|arm64]` | `.tar.gz` | Docker (`ports/raspberry`) |
 
 Notes:
@@ -46,7 +46,7 @@ Notes:
   Besides the APK the build writes the Google Play bundle `Rockbot<N>_Android_<version>.aab` (signed with jarsigner;
   upload this one to Play, keep the APK for GitHub) and `Rockbot<N>_Android_native-debug-symbols_<version>.zip`
   (Play Console > release > Native debug symbols; Gradle does not embed them in the bundle here).
-  `build/packages/android_sign.sh` signs an existing `.apk` or `.aab`.
+  `build/packages/android.sh sign <file>` signs an existing `.apk` or `.aab` (a file named `..._UNSIGNED`, made by `--no-sign`, gets its normal name); `android.sh check <apk>` checks that an APK can be installed (signed, aligned, right version) and `android.sh check-data` that it carries the game data; the build runs both.
   Package names: Rockbot 1 is `net.upperland.rockdroid` on Google Play and `net.upperland.rockbot` in the `--firetv` package (Amazon); Rockbot 2 is `net.upperland.rockdroid2` in both.
   `--firetv` builds the Amazon Appstore package `Rockbot<N>_FireTV_<version>.apk` (adds the TV launcher entry, no bundle, no symbols;
   Amazon re-signs it). The Google Play package has no TV launcher entry on purpose: it is not a Google TV / Android TV app.

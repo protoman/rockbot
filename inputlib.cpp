@@ -252,7 +252,7 @@ void inputLib::read_ps3_pad()
 }
 
 #if defined(ANDROID) && defined(FIRETV) && !defined(SDL2)
-// Fire TV package only (android_build.sh --firetv defines FIRETV; Amazon's tests forbid giving media keys another function in the
+// Fire TV package only (android.sh --firetv defines FIRETV; Amazon's tests forbid giving media keys another function in the
 // other builds, where a Bluetooth headset's play/pause must not shoot).
 // Fire TV remote: the D-pad, the centre (Select) button (start), Menu (shield) and Back (quit) arrive as ordinary keys (see
 // RedefinedKeys in AndroidAppSettings.cfg); the centre button is not jump or attack. The remote's media keys have no SDL key of their own
@@ -273,7 +273,7 @@ static int android_remote_key(int sym, const int *keys)
 
 #if defined(ANDROID) && defined(SDL2)
 // Android with SDL2: the keys arrive with their real SDL keycodes (no Pelya RedefinedKeys, no KP1/KP2/KP3 trick).
-// Back is the Escape key of the other platforms. On Fire TV (android_build.sh --firetv defines FIRETV) the remote becomes a game pad:
+// Back is the Escape key of the other platforms. On Fire TV (android.sh --firetv defines FIRETV) the remote becomes a game pad:
 // fast forward = jump, play/pause = attack, rewind = dash, previous/next = L/R, centre (Select) = start, Menu = shield.
 static int android_remote_key(int sym, const int *keys)
 {

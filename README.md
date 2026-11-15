@@ -116,7 +116,7 @@ Keys and gamepad buttons can be changed in the options menu.
 
 ### Fire TV remote
 
-The Fire TV package (`build/packages/Android.sh --firetv`, for the Amazon Appstore) appears in the Fire TV launcher and can be played with the remote alone (a gamepad works too, as on any Android device). The Google Play package has no TV launcher entry, so Google TV / Android TV is not supported:
+The Fire TV package (`build/packages/android.sh --firetv`, for the Amazon Appstore) appears in the Fire TV launcher and can be played with the remote alone (a gamepad works too, as on any Android device). The Google Play package has no TV launcher entry, so Google TV / Android TV is not supported:
 
 | Remote button | Action |
 |---|---|
@@ -133,7 +133,7 @@ The Fire TV remote is a Bluetooth remote that sends one key at a time, so two bu
 
 ### Android: SDL2 and SDL 1.2
 
-The Fire TV package is built with SDL2 (Pelya's commandergenius SDL2 port); `Android.sh --firetv --sdl1` builds it with SDL 1.2. The phone/tablet package (Google Play) is still SDL 1.2, and `Android.sh --sdl2` builds it with SDL2, which needs these in the game because Pelya's SDL2 port has none of them:
+The Fire TV package is built with SDL2 (Pelya's commandergenius SDL2 port); `android.sh --firetv --sdl1` builds it with SDL 1.2. The phone/tablet package (Google Play) is still SDL 1.2, and `android.sh --sdl2` builds it with SDL2, which needs these in the game because Pelya's SDL2 port has none of them:
 
 - **Touch controls:** drawn and handled by the game (`ports/android/touch_controls.*`, tests in `tests/touch_controls`), same layout and options (size, spacing, hide) as the SDL 1.2 overlay. Not active on Fire TV.
 - **Saves:** the SDL2 build runs in the app's private folder, the SDL 1.2 build in the external one; the first start copies the saves over once (`file/save_import.*`). The configuration starts from the defaults (the game resets it when the SDL version changes).
