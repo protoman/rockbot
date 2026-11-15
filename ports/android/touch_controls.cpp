@@ -507,19 +507,28 @@ SDL_Texture *paint_dpad(SDL_Renderer *renderer, int n)
     return to_texture(renderer, s);
 }
 
-// the highlight of a pressed D-pad direction: a soft white blob on that arm
-SDL_Texture *paint_dpad_end(SDL_Renderer *renderer, int n)
+// the highlight of a pressed D-pad direction (0 up, 1 down, 2 left, 3 right): that arm of the cross in light colour, from its tip to the middle
+// square of the cross (which stays as it is, so two arms do not overlap); same size as the D-pad, so it is drawn over it
+SDL_Texture *paint_dpad_arm(SDL_Renderer *renderer, int n, int direction)
 {
     SDL_Surface *s = new_surface(n, n);
     if (s == NULL) {
         return NULL;
     }
     const Color white = { 1.0f, 1.0f, 1.0f };
+    const float half = n / 2.0f, arm = n * 0.17f, corner = n * 0.05f;
     for (int y = 0; y < n; y++) {
         for (int x = 0; x < n; x++) {
-            const float u = x + 0.5f - n / 2.0f, v = y + 0.5f - n / 2.0f;
+            const float u = x + 0.5f - half, v = y + 0.5f - half;
+            float d;
+            switch (direction) {
+            case 0: d = std::max(round_box(u, v, arm, half - 1.0f, corner), v + arm); break;    // up: not the middle square
+            case 1: d = std::max(round_box(u, v, arm, half - 1.0f, corner), arm - v); break;   // down
+            case 2: d = std::max(round_box(u, v, half - 1.0f, arm, corner), u + arm); break;    // left
+            default: d = std::max(round_box(u, v, half - 1.0f, arm, corner), arm - u); break;  // right
+            }
             float px[4] = { 0, 0, 0, 0 };
-            blend(px, white, 0.6f * coverage(std::sqrt(u * u + v * v) - (n / 2.0f - 1.0f)));
+            blend(px, white, 0.55f * coverage(d));
             put_pixel(s, x, y, px);
         }
     }
@@ -575,7 +584,7 @@ void controls::draw(SDL_Renderer *renderer)
         }
         _tex_button[CTRL_DPAD] = paint_dpad(renderer, std::max(_layout.draw[CTRL_DPAD].w, 8));
         for (int i = 0; i < 4; i++) {
-            _tex_dpad_end[i] = paint_dpad_end(renderer, std::max(_layout.draw[CTRL_DPAD].w / 4, 8));
+            _tex_dpad_end[i] = paint_dpad_arm(renderer, std::max(_layout.draw[CTRL_DPAD].w, 8), i);
         }
     }
 
@@ -592,23 +601,20 @@ void controls::draw(SDL_Renderer *renderer)
         if (t == NULL) {
             continue;
         }
-        const bool pressed = (c == CTRL_DPAD) ? (_out[OUT_UP] || _out[OUT_DOWN] || _out[OUT_LEFT] || _out[OUT_RIGHT])
-                                              : _out[button_output((Control)c)];
+        // the D-pad itself stays faint: only the directions that are held are highlighted (below)
+        const bool pressed = (c != CTRL_DPAD) && _out[button_output((Control)c)];
         SDL_SetTextureAlphaMod(t, pressed ? 215 : 95);
         const SDL_Rect r = { _layout.draw[c].x, _layout.draw[c].y, _layout.draw[c].w, _layout.draw[c].h };
         SDL_RenderCopy(renderer, t, NULL, &r);
     }
-    // pressed D-pad directions
+    // pressed D-pad directions: only those arms light up (two at a diagonal)
     const Rect &dp = _layout.draw[CTRL_DPAD];
-    const int e = std::max(dp.w / 4, 8);
-    const int cx = dp.x + dp.w / 2, cy = dp.y + dp.h / 2, off = dp.w * 36 / 100;
+    const SDL_Rect dr = { dp.x, dp.y, dp.w, dp.h };
     const bool dirs[4] = { _out[OUT_UP], _out[OUT_DOWN], _out[OUT_LEFT], _out[OUT_RIGHT] };
-    const int ox[4] = { 0, 0, -off, off }, oy[4] = { -off, off, 0, 0 };
     for (int i = 0; i < 4; i++) {
         if (dirs[i] && _tex_dpad_end[i] != NULL) {
-            SDL_SetTextureAlphaMod(_tex_dpad_end[i], 200);
-            const SDL_Rect r = { cx + ox[i] - e / 2, cy + oy[i] - e / 2, e, e };
-            SDL_RenderCopy(renderer, _tex_dpad_end[i], NULL, &r);
+            SDL_SetTextureAlphaMod(_tex_dpad_end[i], 255);
+            SDL_RenderCopy(renderer, _tex_dpad_end[i], NULL, &dr);
         }
     }
 
