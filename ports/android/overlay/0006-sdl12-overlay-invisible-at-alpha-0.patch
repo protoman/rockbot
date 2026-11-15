@@ -1,0 +1,31 @@
+diff --git a/project/jni/sdl-1.2/src/video/android/SDL_touchscreenkeyboard.c b/project/jni/sdl-1.2/src/video/android/SDL_touchscreenkeyboard.c
+index 34787ac17..2435fc39b 100644
+--- a/project/jni/sdl-1.2/src/video/android/SDL_touchscreenkeyboard.c
++++ b/project/jni/sdl-1.2/src/video/android/SDL_touchscreenkeyboard.c
+@@ -62,6 +62,9 @@ enum {
+ int SDL_ANDROID_isTouchscreenKeyboardUsed = 0;
+ static short touchscreenKeyboardTheme = 0;
+ static short touchscreenKeyboardShown = 1;
++/* Rockbot: transparency 0 means "do not draw the buttons" (they still react to touch); with only the alpha value some GLES
++ * implementations (the Android emulator) still show them. */
++static short touchscreenKeyboardInvisible = 0;
+ static SDL_Rect hiddenButtons[SDL_ANDROID_SCREENKEYBOARD_BUTTON_NUM];
+ static short buttonsize = 1;
+ static short buttonDrawSize = 1;
+@@ -437,7 +440,7 @@ static void drawTouchscreenKeyboardDualShock()
+ 
+ int SDL_ANDROID_drawTouchscreenKeyboard()
+ {
+-	if( !SDL_ANDROID_isTouchscreenKeyboardUsed || !touchscreenKeyboardShown )
++	if( !SDL_ANDROID_isTouchscreenKeyboardUsed || !touchscreenKeyboardShown || touchscreenKeyboardInvisible )
+ 		return 0;
+ 
+ 	beginDrawingTex();
+@@ -1413,6 +1416,7 @@ int SDLCALL SDL_ANDROID_SetScreenKeyboardButtonStayPressedAfterTouch(int buttonI
+ 
+ int SDLCALL SDL_ANDROID_SetScreenKeyboardTransparency(int alpha)
+ {
++	touchscreenKeyboardInvisible = (alpha <= 0);
+ 	transparency = (float)alpha / 255.0f;
+ 	return 0;
+ }
