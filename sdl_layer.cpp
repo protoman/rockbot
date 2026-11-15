@@ -609,6 +609,9 @@ SDL_Surface *SDLL_SetVideoMode(int width, int height, int bpp, Uint32 flags)
 	SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
 	SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
 	SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
+	// Back: by default SDL2 closes the activity at once (no key reaches the game). With the trap the Back button arrives as SDLK_AC_BACK,
+	// which inputlib turns into Escape (the key SDL 1.2 sent for it): the in-game menu, not a sudden exit
+	SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
 	window_flags = SDL_WINDOW_SHOWN | SDL_WINDOW_FULLSCREEN;
 #endif
 
