@@ -652,8 +652,8 @@ SDL_Surface *SDLL_SetVideoMode(int width, int height, int bpp, Uint32 flags)
 	}
 
 #ifdef ANDROID
-	// the screen is 16:9, the game 4:3: SDL draws the game centred with black bars instead of stretching it
-	SDL_RenderSetLogicalSize(renderer, width, height);
+	// No SDL_RenderSetLogicalSize here: with a logical size SDL rescales every touch to the game picture and clamps the ones outside it, and the
+	// touch controls are outside it (in the bars at the sides). SDLL_Flip centres the picture itself instead.
 #endif
 
 	SDL_RendererInfo info;
@@ -814,6 +814,25 @@ int SDLL_Flip(SDL_Surface *screen)
 		SDL_RenderCopy(renderer, texture, NULL, NULL);
 	}
 	if (flip_log) psp_platform::log("flip #%u copied", flip_n);
+#elif defined(ANDROID)
+	{
+		// the window is wider than the 4:3 game: the picture is centred with its aspect ratio, black bars at the sides (the touch controls go there)
+		int out_w = 0, out_h = 0;
+		SDL_GetRendererOutputSize(renderer, &out_w, &out_h);
+		SDL_Rect dst = { 0, 0, out_w, out_h };
+		if (out_w > 0 && out_h > 0 && screen->w > 0 && screen->h > 0) {
+			if ((long long)out_w * screen->h > (long long)out_h * screen->w) {
+				dst.h = out_h;
+				dst.w = (int)((long long)out_h * screen->w / screen->h);
+			} else {
+				dst.w = out_w;
+				dst.h = (int)((long long)out_w * screen->h / screen->w);
+			}
+			dst.x = (out_w - dst.w) / 2;
+			dst.y = (out_h - dst.h) / 2;
+		}
+		SDL_RenderCopy(renderer, texture, NULL, &dst);
+	}
 #elif defined(VITA)
 	SDL_Rect fixed_rect;
 	if (vita_platform::get_present_rect(screen->w, screen->h, &fixed_rect)) {

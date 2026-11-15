@@ -6,6 +6,12 @@
 #include <array>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
+#include <cstdarg>
+#include <set>
+#ifdef ANDROID
+#include <android/log.h>
+#endif
 
 namespace touch {
 
@@ -13,6 +19,31 @@ namespace touch {
 // layout: the formulas of the SDL 1.2 overlay (Pelya's SDL_touchscreenkeyboard.c defaults for 5 buttons and his default size 1:
 // a button is 7/8 of the screen height divided by 3, the D-pad twice that) with the multipliers of android_game_services.cpp.
 // ---------------------------------------------------------------------------------------------------------------------------------
+
+void log(const char *format, ...)
+{
+#ifdef ANDROID
+    static int lines = 0;
+    if (lines >= 400) {
+        return;
+    }
+    lines++;
+    va_list args;
+    va_start(args, format);
+    __android_log_vprint(ANDROID_LOG_INFO, "###TOUCH###", format, args);
+    va_end(args);
+#else
+    (void)format;
+#endif
+}
+
+void note_event(const SDL_Event &event)
+{
+    static std::set<Uint32> seen;
+    if (seen.insert(event.type).second) {
+        log("first SDL event of type 0x%x (%u)", (unsigned)event.type, (unsigned)event.type);
+    }
+}
 
 static const float SIZE_MULTI[3] = { 1.0f, 1.2f, 1.4f };        // small, medium, big (float, like the SDL 1.2 code: the same truncation)
 static const double SPACING_MULTI[4] = { 0.8, 1.0, 1.2, 1.4 }; // the SDL 1.2 code used 0.8 for level 3 too (an oversight)
@@ -26,6 +57,14 @@ static Rect shrink(const Rect &s)
     d.x = s.x + s.w / 2 - d.w / 2;
     d.y = s.y + s.h / 2 - d.h / 2;
     return d;
+}
+
+// the same width, a smaller height (percent of it), centred
+static void flatten(Rect *r, int percent)
+{
+    const int h = r->h * percent / 100;
+    r->y += (r->h - h) / 2;
+    r->h = h;
 }
 
 Layout compute_layout(int screen_w, int screen_h, int size_level, int spacing_level)
@@ -61,6 +100,9 @@ Layout compute_layout(int screen_w, int screen_h, int size_level, int spacing_le
     for (int i = 0; i < CTRL_COUNT; i++) {
         L.draw[i] = shrink(L.hit[i]);
     }
+    // like the Super Famicom pad: START is a flat pill, R a shoulder button (a rounded bar); A, B, X, Y are round and the D-pad a cross
+    flatten(&L.draw[CTRL_START], 45);
+    flatten(&L.draw[CTRL_R], 62);
     const Rect &d = L.hit[CTRL_DPAD];
     L.dpad_extended = { d.x + d.w / 2 - d.w, d.y + d.h / 2 - d.h, d.w * 2, d.h * 2 };
     return L;
@@ -183,6 +225,7 @@ void controls::recompute_outputs()
             _out[i] = now[i];
             Change ch = { (Output)i, now[i] };
             _changes.push_back(ch);
+            log("button %d %s", i, now[i] ? "pressed" : "released");
         }
     }
 }
@@ -195,6 +238,10 @@ bool controls::handle_event(const SDL_Event &event)
     const size_t before = _changes.size();
     const SDL_FingerID id = event.tfinger.fingerId;
     const SDL_Point p = { (int)(event.tfinger.x * _screen_w), (int)(event.tfinger.y * _screen_h) };
+    if (event.type != SDL_FINGERMOTION) {
+        log("finger %s touch=%lld id=%lld x=%.3f y=%.3f -> %d,%d on a window of %dx%d, held before: %d", event.type == SDL_FINGERDOWN ? "DOWN" : "UP",
+            (long long)event.tfinger.touchId, (long long)id, event.tfinger.x, event.tfinger.y, p.x, p.y, _screen_w, _screen_h, (int)_fingers.size());
+    }
 
     if (event.type == SDL_FINGERUP) {
         _fingers.erase(id);
@@ -231,7 +278,8 @@ void controls::release_all()
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// drawing: the shapes are painted into small textures with signed distance functions (no image files)
+// drawing: a Super Famicom pad. The shapes are painted into small textures with signed distance functions (no image files, no border):
+// A (red), B (yellow), X (blue) and Y (green) are round buttons with their letter, START a pill with its word, R a shoulder bar, the D-pad a cross.
 // ---------------------------------------------------------------------------------------------------------------------------------
 
 namespace {
@@ -254,8 +302,8 @@ void blend(float px[4], const Color &c, float a)
 
 float clamp01(float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v); }
 
-// coverage of a shape from its signed distance (in the -1..1 square of a texture of n pixels)
-float coverage(float d, int n) { return clamp01(0.5f - d * (float)n * 0.5f); }
+// coverage of a shape from its signed distance in pixels (a pixel wide soft edge)
+float coverage(float d) { return clamp01(0.5f - d); }
 
 float dist_segment(float x, float y, float ax, float ay, float bx, float by)
 {
@@ -267,6 +315,7 @@ float dist_segment(float x, float y, float ax, float ay, float bx, float by)
     return std::sqrt(dx * dx + dy * dy);
 }
 
+// signed distance to a rounded box centred on the origin (half sizes hx, hy, corner radius r)
 float round_box(float x, float y, float hx, float hy, float r)
 {
     const float qx = std::fabs(x) - (hx - r), qy = std::fabs(y) - (hy - r);
@@ -276,56 +325,90 @@ float round_box(float x, float y, float hx, float hy, float r)
 
 typedef std::array<float, 4> Segment;
 
-// the symbols (strokes in the -1..1 square)
-std::vector<Segment> symbol(Control c)
+// the letters (strokes in a box from -0.5 to 0.5 on both axes, y down)
+void letter(char c, std::vector<Segment> &out)
 {
-    std::vector<Segment> s;
     switch (c) {
-    case CTRL_JUMP: // arrow up
-        s.push_back({ 0.0f, 0.38f, 0.0f, -0.36f });
-        s.push_back({ -0.28f, -0.08f, 0.0f, -0.38f });
-        s.push_back({ 0.28f, -0.08f, 0.0f, -0.38f });
+    case 'A':
+        out.push_back({ -0.42f, 0.5f, 0.0f, -0.5f });
+        out.push_back({ 0.0f, -0.5f, 0.42f, 0.5f });
+        out.push_back({ -0.24f, 0.14f, 0.24f, 0.14f });
         break;
-    case CTRL_SHIELD: // shield outline
-        s.push_back({ -0.30f, -0.32f, 0.30f, -0.32f });
-        s.push_back({ 0.30f, -0.32f, 0.30f, 0.04f });
-        s.push_back({ 0.30f, 0.04f, 0.0f, 0.38f });
-        s.push_back({ 0.0f, 0.38f, -0.30f, 0.04f });
-        s.push_back({ -0.30f, 0.04f, -0.30f, -0.32f });
+    case 'B':
+        out.push_back({ -0.35f, -0.5f, -0.35f, 0.5f });
+        out.push_back({ -0.35f, -0.5f, 0.15f, -0.5f });
+        out.push_back({ 0.15f, -0.5f, 0.36f, -0.34f });
+        out.push_back({ 0.36f, -0.34f, 0.36f, -0.14f });
+        out.push_back({ 0.36f, -0.14f, 0.15f, 0.0f });
+        out.push_back({ 0.15f, 0.0f, -0.35f, 0.0f });
+        out.push_back({ 0.15f, 0.0f, 0.4f, 0.15f });
+        out.push_back({ 0.4f, 0.15f, 0.4f, 0.36f });
+        out.push_back({ 0.4f, 0.36f, 0.15f, 0.5f });
+        out.push_back({ 0.15f, 0.5f, -0.35f, 0.5f });
         break;
-    case CTRL_DASH: // two chevrons to the right
-        s.push_back({ -0.34f, -0.28f, -0.08f, 0.0f });
-        s.push_back({ -0.08f, 0.0f, -0.34f, 0.28f });
-        s.push_back({ 0.06f, -0.28f, 0.32f, 0.0f });
-        s.push_back({ 0.32f, 0.0f, 0.06f, 0.28f });
+    case 'X':
+        out.push_back({ -0.4f, -0.5f, 0.4f, 0.5f });
+        out.push_back({ 0.4f, -0.5f, -0.4f, 0.5f });
         break;
-    case CTRL_START: // pause bars
-        s.push_back({ -0.16f, -0.30f, -0.16f, 0.30f });
-        s.push_back({ 0.16f, -0.30f, 0.16f, 0.30f });
+    case 'Y':
+        out.push_back({ -0.4f, -0.5f, 0.0f, 0.0f });
+        out.push_back({ 0.4f, -0.5f, 0.0f, 0.0f });
+        out.push_back({ 0.0f, 0.0f, 0.0f, 0.5f });
         break;
-    case CTRL_R: // the letter R
-        s.push_back({ -0.20f, -0.34f, -0.20f, 0.34f });
-        s.push_back({ -0.20f, -0.34f, 0.08f, -0.34f });
-        s.push_back({ 0.08f, -0.34f, 0.24f, -0.22f });
-        s.push_back({ 0.24f, -0.22f, 0.24f, -0.08f });
-        s.push_back({ 0.24f, -0.08f, 0.08f, 0.04f });
-        s.push_back({ 0.08f, 0.04f, -0.20f, 0.04f });
-        s.push_back({ 0.02f, 0.04f, 0.26f, 0.34f });
+    case 'R':
+        out.push_back({ -0.35f, -0.5f, -0.35f, 0.5f });
+        out.push_back({ -0.35f, -0.5f, 0.15f, -0.5f });
+        out.push_back({ 0.15f, -0.5f, 0.36f, -0.34f });
+        out.push_back({ 0.36f, -0.34f, 0.36f, -0.16f });
+        out.push_back({ 0.36f, -0.16f, 0.15f, 0.0f });
+        out.push_back({ 0.15f, 0.0f, -0.35f, 0.0f });
+        out.push_back({ 0.05f, 0.0f, 0.38f, 0.5f });
         break;
-    default: // attack: no strokes, a dot is painted
+    case 'S':
+        out.push_back({ 0.38f, -0.32f, 0.2f, -0.5f });
+        out.push_back({ 0.2f, -0.5f, -0.2f, -0.5f });
+        out.push_back({ -0.2f, -0.5f, -0.4f, -0.3f });
+        out.push_back({ -0.4f, -0.3f, -0.3f, -0.08f });
+        out.push_back({ -0.3f, -0.08f, 0.3f, 0.08f });
+        out.push_back({ 0.3f, 0.08f, 0.4f, 0.3f });
+        out.push_back({ 0.4f, 0.3f, 0.2f, 0.5f });
+        out.push_back({ 0.2f, 0.5f, -0.2f, 0.5f });
+        out.push_back({ -0.2f, 0.5f, -0.38f, 0.32f });
+        break;
+    case 'T':
+        out.push_back({ -0.42f, -0.5f, 0.42f, -0.5f });
+        out.push_back({ 0.0f, -0.5f, 0.0f, 0.5f });
+        break;
+    default:
         break;
     }
-    return s;
+}
+
+// a word of height h (pixels) centred at cx, cy
+std::vector<Segment> word(const char *text, float cx, float cy, float h)
+{
+    std::vector<Segment> out;
+    const float width = h * 0.78f, advance = h * 0.92f;                     // a letter is a bit narrower than high
+    const size_t n = std::strlen(text);
+    const float x0 = cx - advance * (float)(n - 1) / 2.0f;
+    for (size_t i = 0; i < n; i++) {
+        std::vector<Segment> g;
+        letter(text[i], g);
+        for (size_t k = 0; k < g.size(); k++) {
+            out.push_back({ x0 + advance * (float)i + g[k][0] * width, cy + g[k][1] * h, x0 + advance * (float)i + g[k][2] * width, cy + g[k][3] * h });
+        }
+    }
+    return out;
 }
 
 Color tint(Control c)
 {
     switch (c) {
-    case CTRL_JUMP: return { 0.35f, 0.85f, 0.50f };
-    case CTRL_ATTACK: return { 0.95f, 0.38f, 0.38f };
-    case CTRL_SHIELD: return { 0.40f, 0.60f, 0.98f };
-    case CTRL_DASH: return { 0.98f, 0.82f, 0.30f };
-    default: return { 0.85f, 0.85f, 0.88f };
+    case CTRL_JUMP: return { 0.88f, 0.22f, 0.27f };    // A: red
+    case CTRL_ATTACK: return { 0.97f, 0.80f, 0.20f };  // B: yellow
+    case CTRL_SHIELD: return { 0.25f, 0.42f, 0.92f };  // X: blue
+    case CTRL_DASH: return { 0.30f, 0.76f, 0.38f };    // Y: green
+    default: return { 0.70f, 0.70f, 0.76f };           // START, R, D-pad: the grey of the pad
     }
 }
 
@@ -339,9 +422,9 @@ SDL_Texture *to_texture(SDL_Renderer *renderer, SDL_Surface *surface)
     return t;
 }
 
-SDL_Surface *new_surface(int n)
+SDL_Surface *new_surface(int w, int h)
 {
-    SDL_Surface *s = SDL_CreateRGBSurfaceWithFormat(0, n, n, 32, SDL_PIXELFORMAT_ARGB8888);
+    SDL_Surface *s = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_ARGB8888);
     if (s != NULL) {
         SDL_FillRect(s, NULL, 0);
     }
@@ -357,86 +440,86 @@ void put_pixel(SDL_Surface *s, int x, int y, const float px[4])
     *(Uint32 *)((Uint8 *)s->pixels + y * s->pitch + x * 4) = (a << 24) | (r << 16) | (g << 8) | b;
 }
 
-// a round button: tinted disc, white ring, dark symbol
-SDL_Texture *paint_button(SDL_Renderer *renderer, Control c, int n)
+// A, B, X, Y (round), START (pill) and R (rounded bar): a flat colour with its letters in a darker shade of the same colour, no border
+SDL_Texture *paint_button(SDL_Renderer *renderer, Control c, int w, int h)
 {
-    SDL_Surface *s = new_surface(n);
+    SDL_Surface *s = new_surface(w, h);
     if (s == NULL) {
         return NULL;
     }
-    const std::vector<Segment> strokes = symbol(c);
-    const Color fill = tint(c), white = { 1.0f, 1.0f, 1.0f }, dark = { 0.08f, 0.08f, 0.12f };
-    for (int y = 0; y < n; y++) {
-        for (int x = 0; x < n; x++) {
-            const float u = ((x + 0.5f) / n) * 2.0f - 1.0f, v = ((y + 0.5f) / n) * 2.0f - 1.0f;
-            const float r = std::sqrt(u * u + v * v);
+    const Color fill = tint(c), ink = { fill.r * 0.35f, fill.g * 0.35f, fill.b * 0.35f };
+    const float cx = w / 2.0f, cy = h / 2.0f;
+    std::vector<Segment> strokes;
+    float letter_h = 0.0f;
+    switch (c) {
+    case CTRL_JUMP: strokes = word("A", cx, cy, letter_h = h * 0.50f); break;
+    case CTRL_ATTACK: strokes = word("B", cx, cy, letter_h = h * 0.50f); break;
+    case CTRL_SHIELD: strokes = word("X", cx, cy, letter_h = h * 0.50f); break;
+    case CTRL_DASH: strokes = word("Y", cx, cy, letter_h = h * 0.50f); break;
+    case CTRL_START: strokes = word("START", cx, cy, letter_h = h * 0.42f); break;
+    default: strokes = word("R", cx, cy, letter_h = h * 0.50f); break;
+    }
+    const float thick = std::max(1.5f, letter_h * 0.14f);
+    const bool round_button = (c == CTRL_JUMP || c == CTRL_ATTACK || c == CTRL_SHIELD || c == CTRL_DASH);
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) {
+            const float px_x = x + 0.5f - cx, px_y = y + 0.5f - cy;
+            float d;
+            if (round_button) {
+                d = std::sqrt(px_x * px_x + px_y * px_y) - (std::min(w, h) / 2.0f - 1.0f);
+            } else if (c == CTRL_START) {
+                d = round_box(px_x, px_y, w / 2.0f - 1.0f, h / 2.0f - 1.0f, h / 2.0f - 1.0f);   // a pill
+            } else {
+                d = round_box(px_x, px_y, w / 2.0f - 1.0f, h / 2.0f - 1.0f, h * 0.30f);         // R: a rounded bar
+            }
             float px[4] = { 0, 0, 0, 0 };
-            blend(px, fill, 0.55f * coverage(r - 0.96f, n));
-            blend(px, white, 0.95f * coverage(std::fabs(r - 0.90f) - 0.05f, n));
-            float d = 10.0f;
+            blend(px, fill, coverage(d));
+            float ds = 1000.0f;
             for (size_t i = 0; i < strokes.size(); i++) {
-                d = std::min(d, dist_segment(u, v, strokes[i][0], strokes[i][1], strokes[i][2], strokes[i][3]));
+                ds = std::min(ds, dist_segment(x + 0.5f, y + 0.5f, strokes[i][0], strokes[i][1], strokes[i][2], strokes[i][3]));
             }
-            if (c == CTRL_ATTACK) {
-                d = std::min(d, r - 0.20f + 0.07f); // a filled dot (the stroke width is taken off again below)
-            }
-            if (d < 9.0f) {
-                blend(px, dark, 0.92f * coverage(d - 0.07f, n));
-            }
+            blend(px, ink, 0.95f * coverage(ds - thick / 2.0f) * (px[3] > 0.0f ? 1.0f : 0.0f));
             put_pixel(s, x, y, px);
         }
     }
     return to_texture(renderer, s);
 }
 
-// the D-pad: a rounded cross with an arrow at each end
+// the D-pad: a plain cross with a shallow round dip in the middle, like the pad's
 SDL_Texture *paint_dpad(SDL_Renderer *renderer, int n)
 {
-    SDL_Surface *s = new_surface(n);
+    SDL_Surface *s = new_surface(n, n);
     if (s == NULL) {
         return NULL;
     }
-    const Color white = { 1.0f, 1.0f, 1.0f }, grey = { 0.85f, 0.85f, 0.90f }, dark = { 0.08f, 0.08f, 0.12f };
-    std::vector<Segment> arrows;
-    arrows.push_back({ -0.13f, -0.66f, 0.0f, -0.80f });
-    arrows.push_back({ 0.13f, -0.66f, 0.0f, -0.80f });
-    arrows.push_back({ -0.13f, 0.66f, 0.0f, 0.80f });
-    arrows.push_back({ 0.13f, 0.66f, 0.0f, 0.80f });
-    arrows.push_back({ -0.66f, -0.13f, -0.80f, 0.0f });
-    arrows.push_back({ -0.66f, 0.13f, -0.80f, 0.0f });
-    arrows.push_back({ 0.66f, -0.13f, 0.80f, 0.0f });
-    arrows.push_back({ 0.66f, 0.13f, 0.80f, 0.0f });
+    const Color grey = tint(CTRL_DPAD), darker = { grey.r * 0.75f, grey.g * 0.75f, grey.b * 0.75f };
+    const float half = n / 2.0f, arm = n * 0.17f, corner = n * 0.05f;
     for (int y = 0; y < n; y++) {
         for (int x = 0; x < n; x++) {
-            const float u = ((x + 0.5f) / n) * 2.0f - 1.0f, v = ((y + 0.5f) / n) * 2.0f - 1.0f;
-            const float d = std::min(round_box(u, v, 0.96f, 0.32f, 0.14f), round_box(u, v, 0.32f, 0.96f, 0.14f));
+            const float u = x + 0.5f - half, v = y + 0.5f - half;
+            const float d = std::min(round_box(u, v, half - 1.0f, arm, corner), round_box(u, v, arm, half - 1.0f, corner));
             float px[4] = { 0, 0, 0, 0 };
-            blend(px, grey, 0.55f * coverage(d, n));
-            blend(px, white, 0.95f * coverage(std::fabs(d + 0.03f) - 0.03f, n));
-            float a = 10.0f;
-            for (size_t i = 0; i < arrows.size(); i++) {
-                a = std::min(a, dist_segment(u, v, arrows[i][0], arrows[i][1], arrows[i][2], arrows[i][3]));
-            }
-            blend(px, dark, 0.85f * coverage(a - 0.045f, n));
+            blend(px, grey, coverage(d));
+            blend(px, darker, 0.9f * coverage(std::sqrt(u * u + v * v) - n * 0.085f) * (px[3] > 0.0f ? 1.0f : 0.0f));
             put_pixel(s, x, y, px);
         }
     }
     return to_texture(renderer, s);
 }
 
-// the highlight of a pressed D-pad direction
+// the highlight of a pressed D-pad direction: a soft white blob on that arm
 SDL_Texture *paint_dpad_end(SDL_Renderer *renderer, int n)
 {
-    SDL_Surface *s = new_surface(n);
+    SDL_Surface *s = new_surface(n, n);
     if (s == NULL) {
         return NULL;
     }
     const Color white = { 1.0f, 1.0f, 1.0f };
     for (int y = 0; y < n; y++) {
         for (int x = 0; x < n; x++) {
-            const float u = ((x + 0.5f) / n) * 2.0f - 1.0f, v = ((y + 0.5f) / n) * 2.0f - 1.0f;
+            const float u = x + 0.5f - n / 2.0f, v = y + 0.5f - n / 2.0f;
             float px[4] = { 0, 0, 0, 0 };
-            blend(px, white, 0.75f * coverage(std::sqrt(u * u + v * v) - 0.95f, n));
+            blend(px, white, 0.6f * coverage(std::sqrt(u * u + v * v) - (n / 2.0f - 1.0f)));
             put_pixel(s, x, y, px);
         }
     }
@@ -470,6 +553,14 @@ void controls::draw(SDL_Renderer *renderer)
     int out_w = 0, out_h = 0;
     SDL_GetRendererOutputSize(renderer, &out_w, &out_h);
     set_screen(out_w, out_h); // the touch areas follow the window
+    static int last_w = 0, last_h = 0;
+    if (out_w != last_w || out_h != last_h) {
+        last_w = out_w;
+        last_h = out_h;
+        log("draw: window %dx%d, visible %d, jump touch area %d,%d %dx%d, D-pad %d,%d %dx%d", out_w, out_h, (int)_visible, _layout.hit[CTRL_JUMP].x,
+            _layout.hit[CTRL_JUMP].y, _layout.hit[CTRL_JUMP].w, _layout.hit[CTRL_JUMP].h, _layout.hit[CTRL_DPAD].x, _layout.hit[CTRL_DPAD].y,
+            _layout.hit[CTRL_DPAD].w, _layout.hit[CTRL_DPAD].h);
+    }
 
     if (!_visible) {
         return; // hidden controls still work
@@ -480,11 +571,11 @@ void controls::draw(SDL_Renderer *renderer)
     if (_tex_button[CTRL_JUMP] == NULL) {
         _texture_renderer = renderer;
         for (int c = CTRL_JUMP; c <= CTRL_R; c++) {
-            _tex_button[c] = paint_button(renderer, (Control)c, std::max(_layout.draw[c].w, 8));
+            _tex_button[c] = paint_button(renderer, (Control)c, std::max(_layout.draw[c].w, 8), std::max(_layout.draw[c].h, 8));
         }
         _tex_button[CTRL_DPAD] = paint_dpad(renderer, std::max(_layout.draw[CTRL_DPAD].w, 8));
         for (int i = 0; i < 4; i++) {
-            _tex_dpad_end[i] = paint_dpad_end(renderer, std::max(_layout.draw[CTRL_DPAD].w / 3, 8));
+            _tex_dpad_end[i] = paint_dpad_end(renderer, std::max(_layout.draw[CTRL_DPAD].w / 4, 8));
         }
     }
 
@@ -495,6 +586,7 @@ void controls::draw(SDL_Renderer *renderer)
         SDL_RenderSetLogicalSize(renderer, 0, 0);
     }
 
+    // faint when idle so the game shows through, clearly stronger while pressed
     for (int c = CTRL_JUMP; c <= CTRL_DPAD; c++) {
         SDL_Texture *t = _tex_button[c];
         if (t == NULL) {
@@ -502,14 +594,14 @@ void controls::draw(SDL_Renderer *renderer)
         }
         const bool pressed = (c == CTRL_DPAD) ? (_out[OUT_UP] || _out[OUT_DOWN] || _out[OUT_LEFT] || _out[OUT_RIGHT])
                                               : _out[button_output((Control)c)];
-        SDL_SetTextureAlphaMod(t, pressed ? 235 : 120);
+        SDL_SetTextureAlphaMod(t, pressed ? 215 : 95);
         const SDL_Rect r = { _layout.draw[c].x, _layout.draw[c].y, _layout.draw[c].w, _layout.draw[c].h };
         SDL_RenderCopy(renderer, t, NULL, &r);
     }
     // pressed D-pad directions
     const Rect &dp = _layout.draw[CTRL_DPAD];
-    const int e = std::max(dp.w / 3, 8);
-    const int cx = dp.x + dp.w / 2, cy = dp.y + dp.h / 2, off = dp.w * 32 / 100;
+    const int e = std::max(dp.w / 4, 8);
+    const int cx = dp.x + dp.w / 2, cy = dp.y + dp.h / 2, off = dp.w * 36 / 100;
     const bool dirs[4] = { _out[OUT_UP], _out[OUT_DOWN], _out[OUT_LEFT], _out[OUT_RIGHT] };
     const int ox[4] = { 0, 0, -off, off }, oy[4] = { -off, off, 0, 0 };
     for (int i = 0; i < 4; i++) {

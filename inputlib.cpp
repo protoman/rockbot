@@ -1,6 +1,9 @@
 #ifdef PS3
-#include "ports/android/touch_controls.h"
 #include "ports/ps3/ps3_platform.h"
+#endif
+#include "ports/android/touch_controls.h" // not inside an #ifdef: it defines ROCKBOT_TOUCH_CONTROLS for the code below
+#if defined(SDL2) && defined(ANDROID) && !defined(FIRETV) && !defined(ROCKBOT_TOUCH_CONTROLS)
+#error "the Android SDL2 phone build must have the on-screen touch controls (ROCKBOT_TOUCH_CONTROLS): see ports/android/touch_controls.h"
 #endif
 #include "inputlib.h"
 
@@ -297,6 +300,7 @@ static int android_remote_key(int sym, const int *keys)
 // finger events -> the on-screen buttons; they set the same buttons as the keyboard does (jump timer, start latch)
 bool inputLib::handle_touch_event()
 {
+    touch::note_event(event);
     touch::controls &tc = touch::instance();
     if (event.type == SDL_APP_WILLENTERBACKGROUND || (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_FOCUS_LOST)) {
         tc.release_all(); // fingers are lost when the app goes to the background: nothing may stay pressed

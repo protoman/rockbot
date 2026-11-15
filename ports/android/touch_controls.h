@@ -90,6 +90,11 @@ private:
 
 controls &instance();
 
+// Diagnostics (Android logcat, tag ###TOUCH###, at most 400 lines per run): the first event of every SDL event type, every finger down/up, the
+// buttons that change and the window size used. note_event() is called by the game for every SDL event.
+void note_event(const SDL_Event &event);
+void log(const char *format, ...);
+
 } // namespace touch
 
 #endif // ROCKBOT_TOUCH_CONTROLS
