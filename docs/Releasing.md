@@ -33,7 +33,7 @@ All take the game number (`1` or `2`) as the first argument (they ask when it is
 | GameCube | `GameCube.sh` | `.zip` (SD card root) | same devkitPro as the Wii (`.../SDK/Wii`); Wii port with `-DGAMECUBE` |
 | Linux x64 | `linux.sh` / `deb.sh` / `appimage.sh` | `.tar.gz` / `.deb` / `.AppImage` | host g++ + SDL2 dev packages |
 | Windows | `win32.sh [1\|2] [sdl2\|sdl3] [x86_64\|i686]` | `_Win64_.zip` / `_Win32_.zip` | llvm-mingw (`.../SDK/Windows`) |
-| Android | `Android.sh [1\|2] [--no-sign] [--no-aab] [--firetv]` | `.apk`, `.aab`, symbols `.zip`; `--firetv`: `_FireTV_.apk` | commandergenius + NDK r29 + Gradle (`.../SDK/Android`) |
+| Android | `Android.sh [1\|2\|3] [--no-sign] [--no-aab] [--firetv] [--sdl1\|--sdl2]` | `.apk`, `.aab`, symbols `.zip`; `--firetv`: `_FireTV_.apk` (SDL2; `--sdl1`: `_FireTV_SDL1_.apk`); `--sdl2` on the phone package: `_Android_SDL2_` | commandergenius + NDK r29 + Gradle (`.../SDK/Android`) |
 | Raspberry Pi | `Raspberry.sh [1\|2] [armhf\|arm64]` | `.tar.gz` | Docker (`ports/raspberry`) |
 
 Notes:

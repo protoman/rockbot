@@ -121,13 +121,24 @@ The Fire TV package (`build/packages/Android.sh --firetv`, for the Amazon Appsto
 | Remote button | Action |
 |---|---|
 | D-pad | Move |
-| Select | Jump (also confirms in the menus) |
-| Play / pause | Shoot (also cancels in the menus) |
+| Fast forward | Jump |
+| Play / pause | Shoot |
 | Rewind | Dash / slide |
-| Fast forward | Shield |
+| Select (centre) | Start / pause |
+| Menu (three lines) | Shield |
 | Previous / next track | Previous / next weapon |
-| Menu (three lines) | Start / pause |
 | Back | Quit / back |
+
+The Fire TV remote is a Bluetooth remote that sends one key at a time, so two buttons cannot be held together with it; use a gamepad for that.
+
+### Android: SDL2 and SDL 1.2
+
+The Fire TV package is built with SDL2 (Pelya's commandergenius SDL2 port); `Android.sh --firetv --sdl1` builds it with SDL 1.2. The phone/tablet package (Google Play) is still SDL 1.2, and `Android.sh --sdl2` builds it with SDL2, which needs these in the game because Pelya's SDL2 port has none of them:
+
+- **Touch controls:** drawn and handled by the game (`ports/android/touch_controls.*`, tests in `tests/touch_controls`), same layout and options (size, spacing, hide) as the SDL 1.2 overlay. Not active on Fire TV.
+- **Saves:** the SDL2 build runs in the app's private folder, the SDL 1.2 build in the external one; the first start copies the saves over once (`file/save_import.*`). The configuration starts from the defaults (the game resets it when the SDL version changes).
+- **Back button:** reaches the game as Escape (`SDL_HINT_ANDROID_TRAP_BACK_BUTTON`).
+- **First start:** the game data is unpacked from the package without a progress screen (a few seconds of black screen on slow devices).
 
 ### Command line options
 
