@@ -485,7 +485,31 @@ SDL_Texture *paint_button(SDL_Renderer *renderer, Control c, int w, int h)
     return to_texture(renderer, s);
 }
 
-// the D-pad: a plain cross with a shallow round dip in the middle, like the pad's
+// How much of the pixel (x, y) the small triangle of a D-pad arm covers (0 up, 1 down, 2 left, 3 right), 4x4 samples. The triangle points to the
+// tip of the arm, as on the Super Famicom pad.
+float dpad_triangle(int n, int direction, int x, int y)
+{
+    int inside = 0;
+    for (int sy = 0; sy < 4; sy++) {
+        for (int sx = 0; sx < 4; sx++) {
+            const float u = x + (sx + 0.5f) / 4.0f - n / 2.0f, v = y + (sy + 0.5f) / 4.0f - n / 2.0f;
+            float a, b; // a: across the arm, b: along it, negative towards the tip
+            switch (direction) {
+            case 0: a = u; b = v; break;
+            case 1: a = u; b = -v; break;
+            case 2: a = v; b = u; break;
+            default: a = v; b = -u; break;
+            }
+            const float tip = -n * 0.40f, base = -n * 0.26f, half_base = n * 0.075f;
+            if (b >= tip && b <= base && std::fabs(a) <= half_base * (b - tip) / (base - tip)) {
+                inside++;
+            }
+        }
+    }
+    return inside / 16.0f;
+}
+
+// the D-pad: a plain cross with a round dip in the middle and a small triangle on each arm, like the pad's
 SDL_Texture *paint_dpad(SDL_Renderer *renderer, int n)
 {
     SDL_Surface *s = new_surface(n, n);
@@ -500,7 +524,10 @@ SDL_Texture *paint_dpad(SDL_Renderer *renderer, int n)
             const float d = std::min(round_box(u, v, half - 1.0f, arm, corner), round_box(u, v, arm, half - 1.0f, corner));
             float px[4] = { 0, 0, 0, 0 };
             blend(px, grey, coverage(d));
-            blend(px, darker, 0.9f * coverage(std::sqrt(u * u + v * v) - n * 0.085f) * (px[3] > 0.0f ? 1.0f : 0.0f));
+            blend(px, darker, 0.9f * coverage(std::sqrt(u * u + v * v) - n * 0.11f) * (px[3] > 0.0f ? 1.0f : 0.0f));
+            for (int i = 0; i < 4; i++) {
+                blend(px, darker, 0.9f * dpad_triangle(n, i, x, y));
+            }
             put_pixel(s, x, y, px);
         }
     }
@@ -528,7 +555,7 @@ SDL_Texture *paint_dpad_arm(SDL_Renderer *renderer, int n, int direction)
             default: d = std::max(round_box(u, v, half - 1.0f, arm, corner), arm - u); break;  // right
             }
             float px[4] = { 0, 0, 0, 0 };
-            blend(px, white, 0.55f * coverage(d));
+            blend(px, white, 0.55f * coverage(d) * (1.0f - dpad_triangle(n, direction, x, y))); // the triangle stays visible
             put_pixel(s, x, y, px);
         }
     }
