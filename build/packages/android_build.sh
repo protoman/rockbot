@@ -15,12 +15,15 @@
 # --firetv builds the Fire TV (Amazon Appstore) package instead: the same game with the LEANBACK_LAUNCHER entry
 # (ports/android/overlay-firetv/), output Rockbot<N>_FireTV_<version>.apk; no bundle, no symbols zip.
 # The default (Google Play) build has no TV launcher entry, so it is not a Google TV / Android TV app.
+# --sdl2 builds with Pelya's SDL2 port instead of SDL 1.2 (experimental): output Rockbot<N>_<Android|FireTV>_SDL2_<version>.apk. Pelya's SDL2 has no
+# overlay screen buttons, so this is for Fire TV (remote and game pad) until the game has its own touch controls.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/common.sh"
 
 NO_SIGN=false
 BUILD_AAB=true
 FIRETV=false
+SDL2=false
 game=""
 for arg in "$@"; do
     case "$arg" in
@@ -28,10 +31,12 @@ for arg in "$@"; do
         --no-sign) NO_SIGN=true ;;
         --no-aab) BUILD_AAB=false ;;
         --firetv) FIRETV=true; BUILD_AAB=false ;;
-        *) echo "Usage: $0 [1|2|3] [--no-sign] [--no-aab] [--firetv]" >&2; exit 1 ;;
+        --sdl2) SDL2=true ;;
+        *) echo "Usage: $0 [1|2|3] [--no-sign] [--no-aab] [--firetv] [--sdl2]" >&2; exit 1 ;;
     esac
 done
 if $FIRETV; then PACKAGE_KIND="FireTV"; else PACKAGE_KIND="Android"; fi
+$SDL2 && PACKAGE_KIND="${PACKAGE_KIND}_SDL2"
 
 # One build at a time: every build uses the same commandergenius project (its app/build, obj and libs folders), and a second one deletes or
 # overwrites the files the first is still using (a bundle build failed with "finalBundleFile ... doesn't exist" because of that).
@@ -215,6 +220,24 @@ case $response in
 		# next build of the other kind compiles it again with the right flags.
 		$FIRETV && sed -i "s/^AppCppflags='-DANDROID /AppCppflags='-DANDROID -DFIRETV /" AndroidAppSettings.cfg.new
 		touch "$SCRIPT_DIR/../../inputlib.cpp"
+		if $SDL2; then
+			# Pelya's SDL2: libraries have upper-case names (the lower-case ones are the SDL 1.2 versions), the game gets -DSDL2 and the
+			# <SDL2/...> header names (ports/android/sdl2_include), and SDL2_gfx's rotozoom is compiled into the game (Pelya has only the SDL 1.2 SDL_gfx).
+			SDL2_INCLUDE="$(cd "$SCRIPT_DIR/../../ports/android/sdl2_include" && pwd)"
+			sed -i 's/^LibSdlVersion=.*/LibSdlVersion=2.0/' AndroidAppSettings.cfg.new
+			sed -i 's/^CompiledLibraries=.*/CompiledLibraries="SDL2_image SDL2_mixer SDL2_ttf"/' AndroidAppSettings.cfg.new
+			# on a version change Pelya's launcher code restarts through RestartMainActivity, which only the SDL 1.2 manifest declares (it crashed on start-up);
+			# the setting only resets Pelya's own launcher config, not the game's saves or configuration
+			sed -i 's/^ResetSdlConfigForThisVersion=.*/ResetSdlConfigForThisVersion=n/' AndroidAppSettings.cfg.new
+			sed -i "s|^AppCppflags='-DANDROID |AppCppflags='-DANDROID -DSDL2 -I$SDL2_INCLUDE |" AndroidAppSettings.cfg.new
+			sed -i "s|^AppSubdirsBuild='\(.*\)'|AppSubdirsBuild='\1 ./ports/android/sdl2_gfx'|" AndroidAppSettings.cfg.new
+			grep -q -- '-DSDL2' AndroidAppSettings.cfg.new && grep -q 'sdl2_gfx' AndroidAppSettings.cfg.new && grep -q '^LibSdlVersion=2.0' AndroidAppSettings.cfg.new \
+				|| { echo "ERROR: could not switch the settings to SDL2" >&2; exit 1; }
+			# SDL2_mixer plays the .mod music with libxmp (off by default in its Android.mk; it uses ?=, so the environment sets it)
+			export SUPPORT_MOD_XMP=true
+			# codecs the game does not use: Pelya's WavPack module assembles 32-bit ARM code for the 64-bit ABI and fails; the game music is .mod
+			export SUPPORT_WAVPACK=false SUPPORT_GME=false
+		fi
 
 
         cd $PELYA_ANDROID_SDK
@@ -224,7 +247,30 @@ case $response in
 		cp AndroidAppSettings.cfg AndroidAppSettings.cfg.old
 		cp AndroidAppSettings.cfg.new AndroidAppSettings.cfg
 
+		# Switching between SDL 1.2 and SDL2 (or changing the SDL2_mixer codecs): the objects were compiled with the other headers and flags (ndk-build does not notice
+		# a change of flags), so they are removed and the game is compiled again. The SDL libraries are separate modules.
+		SDL_VARIANT="sdl12"; $SDL2 && SDL_VARIANT="sdl2-xmp-nowavpack-nogme"   # the name also records the SDL2_mixer codec set (SUPPORT_* above)
+		VARIANT_FILE="$PELYA_ANDROID_SDK/project/obj/.rockbot_sdl_variant"
+		if [ "$(cat "$VARIANT_FILE" 2>/dev/null || echo sdl12)" != "$SDL_VARIANT" ]; then
+			echo "Switching to $SDL_VARIANT: compiling the game again"
+			rm -rf "$PELYA_ANDROID_SDK"/project/obj/local/*/objs/application "$PELYA_ANDROID_SDK"/project/obj/local/*/objs-debug/application \
+				"$PELYA_ANDROID_SDK"/project/obj/local/*/objs/SDL2_mixer "$PELYA_ANDROID_SDK"/project/obj/local/*/objs-debug/SDL2_mixer
+		fi
+		mkdir -p "$PELYA_ANDROID_SDK/project/obj" && echo "$SDL_VARIANT" > "$VARIANT_FILE"
+
 		./changeAppSettings.sh rockbot -a
+
+		if $SDL2 && $FIRETV; then
+			# the SDL2 manifest template comes from the SDL2 submodule (not patched like the SDL 1.2 template above): add the TV entries to
+			# the generated project/AndroidManifest.xml, which is written again by every changeAppSettings.sh run
+			MANIFEST="$PELYA_ANDROID_SDK/project/AndroidManifest.xml"
+			sed -i 's|<application |<application android:banner="@drawable/banner" android:isGame="true" |' "$MANIFEST"
+			sed -i '0,/<category android:name="android.intent.category.LAUNCHER" \/>/s||&\n                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />|' "$MANIFEST"
+			sed -i 's|<uses-feature android:glEsVersion|<uses-feature android:name="android.software.leanback" android:required="false" />\n    <uses-feature android:glEsVersion|' "$MANIFEST"
+			grep -q LEANBACK_LAUNCHER "$MANIFEST" && grep -q 'android:banner' "$MANIFEST" && grep -q 'software.leanback' "$MANIFEST" \
+				|| { echo "ERROR: could not add the Fire TV entries to $MANIFEST" >&2; exit 1; }
+			echo "Fire TV SDL2 build: LEANBACK_LAUNCHER entry, banner and leanback feature added to the manifest"
+		fi
 
 		# build debug and copy library so we can track
 		./build.sh rockbot debug

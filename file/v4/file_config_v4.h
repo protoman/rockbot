@@ -248,7 +248,7 @@ namespace format_v4 {
 #elif OPEN_PANDORA
             button_codes_copy[BTN_JUMP].type = JOYSTICK_INPUT_TYPE_BUTTON;
             button_codes_copy[BTN_JUMP].value = SDLK_PAGEDOWN;
-#elif ANDROID
+#elif defined(ANDROID) && !defined(SDL2) // Pelya's SDL 1.2 overlay: the joystick buttons are not used
             for (int i=0; i<BTN_COUNT; i++) {
                 button_codes_copy[i].type = JOYSTICK_INPUT_TYPE_BUTTON;
                 button_codes_copy[i].value = -1;

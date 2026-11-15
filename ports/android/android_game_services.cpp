@@ -27,6 +27,29 @@ void android_game_services::crash_handler(std::string log_msg)
     //SDL_ANDROID_CrashHandler(log_msg.c_str());
 }
 
+#ifdef SDL2
+// SDL2 (Pelya's SDL2 port has no overlay screen buttons): nothing to place or hide here. The game's own touch controls will replace them.
+void android_game_services::init_android_button_size()
+{
+}
+
+void android_game_services::set_android_default_buttons_size(int size, int spacing)
+{
+    (void)size;
+    (void)spacing;
+}
+
+void android_game_services::set_touch_controls_visible(bool show)
+{
+    (void)show;
+}
+
+void android_game_services::check_button_size(SDL_Rect& dest_size, SDL_Rect& default_size)
+{
+    (void)dest_size;
+    (void)default_size;
+}
+#else
 void android_game_services::init_android_button_size()
 {
     // get button 0 (A) and D-PAD as base to calc distance between buttons
@@ -185,6 +208,8 @@ void android_game_services::check_button_size(SDL_Rect& dest_size, SDL_Rect& def
     }
 
 }
+#endif // SDL2
+
 #endif
 
 

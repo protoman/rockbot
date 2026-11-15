@@ -250,7 +250,7 @@ void inputLib::read_ps3_pad()
 #endif
 }
 
-#if defined(ANDROID) && defined(FIRETV)
+#if defined(ANDROID) && defined(FIRETV) && !defined(SDL2)
 // Fire TV package only (android_build.sh --firetv defines FIRETV; Amazon's tests forbid giving media keys another function in the
 // other builds, where a Bluetooth headset's play/pause must not shoot).
 // Fire TV remote: the D-pad, the centre (Select) button (start), Menu (shield) and Back (quit) arrive as ordinary keys (see
@@ -270,6 +270,28 @@ static int android_remote_key(int sym, const int *keys)
 }
 #endif
 
+#if defined(ANDROID) && defined(SDL2)
+// Android with SDL2: the keys arrive with their real SDL keycodes (no Pelya RedefinedKeys, no KP1/KP2/KP3 trick).
+// Back is the Escape key of the other platforms. On Fire TV (android_build.sh --firetv defines FIRETV) the remote becomes a game pad:
+// fast forward = jump, play/pause = attack, rewind = dash, previous/next = L/R, centre (Select) = start, Menu = shield.
+static int android_remote_key(int sym, const int *keys)
+{
+    switch (sym) {
+    case SDLK_AC_BACK: return SDLK_ESCAPE;
+#ifdef FIRETV
+    case SDLK_AUDIOPLAY: return keys[BTN_ATTACK];
+    case SDLK_AUDIOREWIND: return keys[BTN_DASH];
+    case SDLK_AUDIOFASTFORWARD: return keys[BTN_JUMP];
+    case SDLK_AUDIOPREV: return keys[BTN_L];
+    case SDLK_AUDIONEXT: return keys[BTN_R];
+    case SDLK_SELECT: return keys[BTN_START];
+    case SDLK_MENU: return keys[BTN_SHIELD];
+#endif
+    default: return sym;
+    }
+}
+#endif
+
 // keyboard key down/up -> buttons (Android: the built-in device uses the default keys)
 void inputLib::handle_keyboard_event()
 {
@@ -282,7 +304,9 @@ void inputLib::handle_keyboard_event()
 #endif
 
         if (event.type == SDL_KEYDOWN || event.type == SDL_KEYUP) {
-#ifdef ANDROID
+#if defined(ANDROID) && defined(SDL2)
+            key_sym = android_remote_key(key_sym, key_config_tmp);
+#elif defined(ANDROID)
             //__android_log_print(ANDROID_LOG_INFO, "###ROCKBOT###", "### event.key.which[%d] ###", event.key.which);
             if (event.key.which == 0) {
                 //__android_log_print(ANDROID_LOG_INFO, "###ROCKBOT###", "### USING DEFAULT ###");

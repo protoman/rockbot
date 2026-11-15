@@ -43,7 +43,9 @@
 #ifdef ANDROID
 #include <jni.h>
 #include <android/log.h>
+#ifndef SDL2
 #include <SDL_screenkeyboard.h>
+#endif
 #include "ports/android/android_game_services.h"
 #elif OSX
 #include <mach-o/dyld.h>
@@ -726,6 +728,9 @@ int main(int argc, char *argv[])
     GameMediator::release();
     soundManager.close_audio();
     graphicsLib::safe_sdl_quit();
+#endif
+#if defined(ANDROID) && defined(SDL2)
+    exit(0); // SDL2 on Android keeps the process and its static data when main() returns: the next start would run main() on the old state
 #endif
     return 0;
 }

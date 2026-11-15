@@ -8,7 +8,11 @@
 #include <jni.h>
 //#include <SDL_android.h>
 #include <android/log.h>
+#ifdef SDL2
+#include <SDL2/SDL.h>
+#else
 #include <SDL_screenkeyboard.h>
+#endif
 #include "../../defines.h"
 #include "../../file/file_io.h"
 #include <sys/system_properties.h>

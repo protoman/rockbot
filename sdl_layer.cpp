@@ -603,6 +603,12 @@ SDL_Surface *SDLL_SetVideoMode(int width, int height, int bpp, Uint32 flags)
 	window_flags = SDL_WINDOW_SHOWN;
 #elif defined(SWITCH)
 	switch_platform::adjust_window_size(width, height, &win_w, &win_h, &window_flags);
+#elif defined(ANDROID)
+	// SDL2 on Android (Pelya's port): the window always is the whole screen, landscape only, and touches must not also arrive as mouse events
+	SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+	SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+	SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
+	window_flags = SDL_WINDOW_SHOWN | SDL_WINDOW_FULLSCREEN;
 #endif
 
 	if (texture != NULL) {
@@ -640,6 +646,11 @@ SDL_Surface *SDLL_SetVideoMode(int width, int height, int bpp, Uint32 flags)
 		printf("SDLL_SetVideoMode: SDL_CreateRenderer failed: %s\n", SDL_GetError());
 		return NULL;
 	}
+
+#ifdef ANDROID
+	// the screen is 16:9, the game 4:3: SDL draws the game centred with black bars instead of stretching it
+	SDL_RenderSetLogicalSize(renderer, width, height);
+#endif
 
 	SDL_RendererInfo info;
 	if (SDL_GetRendererInfo(renderer, &info) == 0) {
