@@ -57,6 +57,7 @@ public:
     void read_ps2_pad();
     void read_ps3_pad();
     void handle_keyboard_event();
+    bool handle_touch_event(); // the on-screen touch controls of the SDL2 Android build (ports/android/touch_controls.h); true when a button changed
     void handle_joystick_button_event(bool check_input_reset);
     void handle_joystick_axis_event();
     void read_input(bool check_input_reset, bool must_check_input_cheat);

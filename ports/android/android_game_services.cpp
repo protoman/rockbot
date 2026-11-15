@@ -1,4 +1,5 @@
 #include "android_game_services.h"
+#include "touch_controls.h"
 
 
 #ifdef ANDROID
@@ -28,20 +29,29 @@ void android_game_services::crash_handler(std::string log_msg)
 }
 
 #ifdef SDL2
-// SDL2 (Pelya's SDL2 port has no overlay screen buttons): nothing to place or hide here. The game's own touch controls will replace them.
+// SDL2 (Pelya's SDL2 port has no overlay screen buttons): the game draws its own touch controls (touch_controls.h); the settings of the
+// game menu (size, spacing, hide) go to them. Without them (Fire TV: no touch screen) there is nothing to do.
 void android_game_services::init_android_button_size()
 {
 }
 
 void android_game_services::set_android_default_buttons_size(int size, int spacing)
 {
-    (void)size;
-    (void)spacing;
+    if (size >= ANDROID_TOUCH_CONTROL_SIZE_COUNT || spacing < 0 || spacing > 3) {
+        return;
+    }
+#ifdef ROCKBOT_TOUCH_CONTROLS
+    touch::instance().set_options(size, spacing);
+#endif
 }
 
 void android_game_services::set_touch_controls_visible(bool show)
 {
+#ifdef ROCKBOT_TOUCH_CONTROLS
+    touch::instance().set_visible(show);
+#else
     (void)show;
+#endif
 }
 
 void android_game_services::check_button_size(SDL_Rect& dest_size, SDL_Rect& default_size)

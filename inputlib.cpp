@@ -1,4 +1,5 @@
 #ifdef PS3
+#include "ports/android/touch_controls.h"
 #include "ports/ps3/ps3_platform.h"
 #endif
 #include "inputlib.h"
@@ -292,6 +293,39 @@ static int android_remote_key(int sym, const int *keys)
 }
 #endif
 
+#ifdef ROCKBOT_TOUCH_CONTROLS
+// finger events -> the on-screen buttons; they set the same buttons as the keyboard does (jump timer, start latch)
+bool inputLib::handle_touch_event()
+{
+    touch::controls &tc = touch::instance();
+    if (event.type == SDL_APP_WILLENTERBACKGROUND || (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_FOCUS_LOST)) {
+        tc.release_all(); // fingers are lost when the app goes to the background: nothing may stay pressed
+    } else if (!tc.handle_event(event)) {
+        return false;
+    }
+    static const int buttons[touch::OUT_COUNT] = { BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT, BTN_JUMP, BTN_ATTACK, BTN_SHIELD, BTN_DASH, BTN_START, BTN_R };
+    const std::vector<touch::Change> changes = tc.take_changes();
+    for (size_t i = 0; i < changes.size(); i++) {
+        const int btn = buttons[changes[i].output];
+        if (changes[i].down) {
+            p1_input[btn] = 1;
+            if (btn == BTN_START) {
+                _start_latch = true;
+            }
+            if (btn == BTN_JUMP) {
+                p1_input[BTN_JUMP_TIMER] = timer.getTimer();
+            }
+        } else {
+            p1_input[btn] = 0;
+            if (btn == BTN_JUMP) {
+                p1_input[BTN_JUMP_TIMER] = 0;
+            }
+        }
+    }
+    return !changes.empty();
+}
+#endif
+
 // keyboard key down/up -> buttons (Android: the built-in device uses the default keys)
 void inputLib::handle_keyboard_event()
 {
@@ -501,6 +535,11 @@ void inputLib::read_input(bool check_input_reset, bool must_check_input_cheat)
         }
 
         handle_keyboard_event();
+#ifdef ROCKBOT_TOUCH_CONTROLS
+        if (handle_touch_event()) {
+            _used_keyboard = true; // a touch button changed: handled like a key
+        }
+#endif
 
         // closing the window must work whatever the input type is (it was inside the keyboard-only block,
         // so with a joystick-only configuration the window close button did nothing)

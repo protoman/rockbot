@@ -1,3 +1,4 @@
+#include "ports/android/touch_controls.h"
 #include "sdl_layer.h"
 #ifdef VITA
 #include "ports/vita/vita_platform.h"
@@ -819,6 +820,9 @@ int SDLL_Flip(SDL_Surface *screen)
 	}
 #else
 	SDL_RenderCopy(renderer, texture, NULL, NULL);
+#endif
+#ifdef ROCKBOT_TOUCH_CONTROLS
+	touch::instance().draw(renderer); // on-screen touch buttons, on top of the game picture
 #endif
 #ifdef PSP
 	const unsigned int t_copy = sceKernelGetSystemTimeLow();
