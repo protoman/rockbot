@@ -3,6 +3,8 @@
 #include "../../ports/android/touch_controls.h"
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <string>
 
 static int failures = 0;
 #define CHECK(cond) do { if (!(cond)) { printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); failures++; } } while (0)
@@ -24,6 +26,43 @@ static void expect_rect(const touch::Rect &r, int x, int y, int w, int h, const 
         printf("FAIL %s: got %d,%d %dx%d expected %d,%d %dx%d\n", what, r.x, r.y, r.w, r.h, x, y, w, h);
         failures++;
     }
+}
+
+// A 2400x1080 screen with the 4:3 game picture in the middle (a flat stand-in), the controls drawn on it with the given options.
+static SDL_Surface *render_screen(int W, int H, int size, int spacing, bool visible, bool pressed, bool with_controls = true)
+{
+    SDL_Surface *s = SDL_CreateRGBSurfaceWithFormat(0, W, H, 32, SDL_PIXELFORMAT_ARGB8888);
+    SDL_FillRect(s, NULL, SDL_MapRGB(s->format, 20, 24, 40));
+    SDL_Rect game = { (W - H * 4 / 3) / 2, 0, H * 4 / 3, H };
+    SDL_FillRect(s, &game, SDL_MapRGB(s->format, 70, 110, 160));
+    SDL_Rect floor = { game.x, H * 3 / 4, game.w, H / 4 };
+    SDL_FillRect(s, &floor, SDL_MapRGB(s->format, 90, 70, 50));
+    if (!with_controls) {
+        return s;
+    }
+    SDL_Renderer *r = SDL_CreateSoftwareRenderer(s);
+    if (r == NULL) {
+        SDL_FreeSurface(s);
+        return NULL;
+    }
+    touch::controls c;
+    c.set_screen(W, H);
+    c.set_options(size, spacing);
+    c.set_visible(visible);
+    if (pressed) {
+        const touch::Layout &L = c.layout();
+        c.handle_event(finger(SDL_FINGERDOWN, 1, L.hit[touch::CTRL_DPAD].x + L.hit[touch::CTRL_DPAD].w / 2 + 250, L.hit[touch::CTRL_DPAD].y + L.hit[touch::CTRL_DPAD].h / 2 - 150, W, H));
+        c.handle_event(finger(SDL_FINGERDOWN, 2, L.draw[touch::CTRL_JUMP].x + 10, L.draw[touch::CTRL_JUMP].y + 10, W, H));
+    }
+    c.draw(r);
+    SDL_RenderPresent(r);
+    SDL_DestroyRenderer(r);
+    return s;
+}
+
+static bool same_picture(SDL_Surface *a, SDL_Surface *b)
+{
+    return a->w == b->w && a->h == b->h && memcmp(a->pixels, b->pixels, (size_t)a->pitch * a->h) == 0;
 }
 
 int main(int argc, char **argv)
@@ -174,6 +213,91 @@ int main(int argc, char **argv)
         SDL_SaveBMP(s, name);
         SDL_DestroyRenderer(r);
         SDL_FreeSurface(s);
+    }
+    // --- every size and spacing the game menu offers (3 x 3), and the controls hidden: pictures in $outdir/sizes_and_spacing
+    {
+        const char *level_name[3] = { "small", "medium", "big" };
+        char dir[512];
+        snprintf(dir, sizeof(dir), "%s/sizes_and_spacing", outdir);
+        std::string mk = std::string("mkdir -p '") + dir + "'";
+        if (system(mk.c_str()) != 0) {
+            printf("cannot create %s\n", dir);
+            return 1;
+        }
+        SDL_Surface *plain = render_screen(W, H, 1, 1, true, false, false);          // the game picture without controls
+        SDL_Surface *all[3][3];
+        for (int size = 0; size < 3; size++) {
+            for (int spacing = 0; spacing < 3; spacing++) {
+                all[size][spacing] = render_screen(W, H, size, spacing, true, false);
+                CHECK(all[size][spacing] != NULL);
+                if (all[size][spacing] == NULL) {
+                    continue;
+                }
+                CHECK(!same_picture(all[size][spacing], plain));                      // visible controls change the picture
+                char name[600];
+                snprintf(name, sizeof(name), "%s/size_%s_spacing_%s.bmp", dir, level_name[size], level_name[spacing]);
+                SDL_SaveBMP(all[size][spacing], name);
+            }
+        }
+        // each size and each spacing gives a picture of its own
+        for (int a = 0; a < 9; a++) {
+            for (int b = a + 1; b < 9; b++) {
+                CHECK(!same_picture(all[a / 3][a % 3], all[b / 3][b % 3]));
+            }
+        }
+        // hidden: not drawn at all (the picture is the plain game picture), in any size and spacing, also with fingers down
+        for (int size = 0; size < 3; size++) {
+            for (int spacing = 0; spacing < 3; spacing++) {
+                SDL_Surface *hidden = render_screen(W, H, size, spacing, false, true);
+                CHECK(hidden != NULL && same_picture(hidden, plain));
+                if (hidden != NULL) {
+                    if (size == 1 && spacing == 1) {
+                        char name[600];
+                        snprintf(name, sizeof(name), "%s/hidden.bmp", dir);
+                        SDL_SaveBMP(hidden, name);
+                    }
+                    SDL_FreeSurface(hidden);
+                }
+            }
+        }
+        // hide and show again on the same controls, as the game menu does (set_touch_controls_visible)
+        {
+            SDL_Surface *s = SDL_CreateRGBSurfaceWithFormat(0, W, H, 32, SDL_PIXELFORMAT_ARGB8888);
+            SDL_Renderer *r = SDL_CreateSoftwareRenderer(s);
+            controls c;
+            c.set_screen(W, H);
+            c.set_options(1, 1);
+            for (int round = 0; round < 3; round++) {
+                const bool visible = (round != 1);
+                c.set_visible(visible);
+                SDL_FillRect(s, NULL, SDL_MapRGB(s->format, 20, 24, 40));
+                c.draw(r);
+                SDL_RenderPresent(r);
+                SDL_Surface *blank = SDL_CreateRGBSurfaceWithFormat(0, W, H, 32, SDL_PIXELFORMAT_ARGB8888);
+                SDL_FillRect(blank, NULL, SDL_MapRGB(blank->format, 20, 24, 40));
+                CHECK(same_picture(s, blank) == !visible);
+                SDL_FreeSurface(blank);
+            }
+            SDL_DestroyRenderer(r);
+            SDL_FreeSurface(s);
+        }
+        // hidden controls still work: a finger on jump and on the D-pad reaches the game
+        {
+            controls c;
+            c.set_screen(W, H);
+            c.set_visible(false);
+            const Layout &L = c.layout();
+            CHECK(c.handle_event(finger(SDL_FINGERDOWN, 1, L.draw[CTRL_JUMP].x + 10, L.draw[CTRL_JUMP].y + 10, W, H)));
+            CHECK(c.output(OUT_JUMP));
+            CHECK(c.handle_event(finger(SDL_FINGERDOWN, 2, L.hit[CTRL_DPAD].x + L.hit[CTRL_DPAD].w - 40, L.hit[CTRL_DPAD].y + L.hit[CTRL_DPAD].h / 2, W, H)));
+            CHECK(c.output(OUT_RIGHT));
+        }
+        for (int size = 0; size < 3; size++) {
+            for (int spacing = 0; spacing < 3; spacing++) {
+                SDL_FreeSurface(all[size][spacing]);
+            }
+        }
+        SDL_FreeSurface(plain);
     }
     SDL_Quit();
 
