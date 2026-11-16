@@ -50,6 +50,7 @@ Notes:
   Package names: Rockbot 1 is `net.upperland.rockdroid` on Google Play and `net.upperland.rockbot` in the `--firetv` package (Amazon); Rockbot 2 is `net.upperland.rockdroid2` in both.
   `--firetv` builds the Amazon Appstore package `Rockbot<N>_FireTV_<version>.apk` (adds the TV launcher entry, no bundle, no symbols;
   Amazon re-signs it). The Google Play package has no TV launcher entry on purpose: it is not a Google TV / Android TV app.
+  `release_all.sh` has it as its own target, `android-firetv` (runs `android.sh <N> --firetv` natively, also with `--docker`: the Android image builds the Google Play package only).
 - **Wii:** builds `boot.dol` (the SDL 1.2 Wii ports) natively. If `WII_SDK` is missing it is installed once
   by copying devkitPro out of the `devkitpro/devkitppc` Docker image (the only use of Docker). Not tested
   on hardware or an emulator yet.

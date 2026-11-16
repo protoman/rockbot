@@ -23,7 +23,7 @@
 # To add a port: add a "name|./Script.sh" line to TARGETS below (the script takes the game number as its
 # argument); with --docker the target runs in the image rockbot-<name> (see docs/Docker.md).
 # Targets: ps2 psp ps3 vita switch dingux pocketgo pandora wii gamecube linux-targz linux-deb linux-appimage
-#          windows-x64 windows-i686 android raspberry-armhf raspberry-arm64
+#          windows-x64 windows-i686 android android-firetv raspberry-armhf raspberry-arm64
 #
 # Output: build/packages/Rockbot<N>_<Platform>_<version>.*   logs: build/packages/release_logs/<version>/
 set -uo pipefail
@@ -49,6 +49,7 @@ TARGETS=(
     "windows-x64|./win32.sh @GAME@ sdl2 x86_64"
     "windows-i686|./win32.sh @GAME@ sdl2 i686"
     "android|./android.sh @GAME@"
+    "android-firetv|./android.sh @GAME@ --firetv"
     "raspberry-armhf|./Raspberry.sh @GAME@ armhf"
     "raspberry-arm64|./Raspberry.sh @GAME@ arm64"
 )
@@ -131,7 +132,7 @@ echo
 # The builds run without a terminal, so the keystore password is asked once here (or taken from
 # ANDROID_KEYSTORE_PASS); without it the Android build fails instead of leaving the APK unsigned.
 for t in "${SELECTED[@]}"; do
-    if [ "${t%%|*}" = android ] && [ "$DRY" != 1 ] && ! android_keystore_password && [ -t 0 ]; then
+    if case "${t%%|*}" in android|android-firetv) true ;; *) false ;; esac && [ "$DRY" != 1 ] && ! android_keystore_password && [ -t 0 ]; then
         read -r -s -p "Android keystore password (empty = unsigned APK, the build will fail): " ANDROID_KEYSTORE_PASS; echo
         export ANDROID_KEYSTORE_PASS
     fi
@@ -154,6 +155,7 @@ for game in "${GAME_LIST[@]}"; do
                 windows-*) image=windows ;;
                 gamecube) image=wii ;;       # same devkitPro as the Wii
                 raspberry-*) image="" ;;
+                android-firetv) image="" ;;   # the Docker image builds the Google Play package only: runs natively
                 *) image="$name" ;;   # a new port's target uses the image rockbot-<target> (see docs/Docker.md)
             esac
             [ -z "$image" ] || cmd="../docker/run.sh $image $cmd"
