@@ -83,6 +83,9 @@ Icon=$NAME
 Terminal=false
 Categories=Game;ActionGame;
 DESKTOP
+# appimagetool wants the desktop file in the AppDir root; appstreamcli (validate-tree) looks for it here and fails without it
+mkdir -p "$APPDIR/usr/share/applications"
+cp "$APPDIR/$APP_ID.desktop" "$APPDIR/usr/share/applications/$APP_ID.desktop"
 
 # AppStream metadata (shown by software catalogs such as appimage.github.io)
 mkdir -p "$APPDIR/usr/share/metainfo"
