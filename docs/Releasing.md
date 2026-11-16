@@ -36,6 +36,7 @@ All take the game number (`1` or `2`) as the first argument (they ask when it is
 | Android | `android.sh [1\|2\|3] [--no-sign] [--no-aab] [--firetv] [--sdl1\|--sdl2]` | `.apk`, `.aab`, symbols `.zip`; `--firetv`: `_FireTV_.apk` (SDL2; `--sdl1`: `_FireTV_SDL1_.apk`); `--sdl2` on the phone package: `_Android_SDL2_` | commandergenius + NDK r29 + Gradle (`.../SDK/Android`) |
 | Fire TV / Android TV | `firetv.sh [1\|2\|3] [--no-sign] [--sdl1]` | `Rockbot<N>_FireTV_<version>.apk` (SDL2; `--sdl1`: `_FireTV_SDL1_`) | same as Android (it calls `android.sh --firetv`) |
 | Raspberry Pi | `Raspberry.sh [1\|2] [armhf\|arm64]` | `.tar.gz` | Docker (`ports/raspberry`) |
+| Source code | `source.sh` (not per game; `release_all.sh` runs it once, target `source`) | `Rockbot_Source_<version>.tar.gz` (`rockbot-<version>/`: every file tracked by git, as in the working tree) | `git`, `tar` |
 
 Notes:
 - **AppImage:** `appimagetool` is downloaded into `/mnt/ExtraData/Devel/SDK/Linux` the first time.

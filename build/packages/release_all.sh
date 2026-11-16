@@ -23,7 +23,7 @@
 # To add a port: add a "name|./Script.sh" line to TARGETS below (the script takes the game number as its
 # argument); with --docker the target runs in the image rockbot-<name> (see docs/Docker.md).
 # Targets: ps2 psp ps3 vita switch dingux pocketgo pandora wii gamecube linux-targz linux-deb linux-appimage
-#          windows-x64 windows-i686 android android-firetv raspberry-armhf raspberry-arm64
+#          windows-x64 windows-i686 android android-firetv raspberry-armhf raspberry-arm64 source
 #
 # Output: build/packages/Rockbot<N>_<Platform>_<version>.*   logs: build/packages/release_logs/<version>/
 set -uo pipefail
@@ -52,7 +52,10 @@ TARGETS=(
     "android-firetv|./firetv.sh @GAME@"
     "raspberry-armhf|./Raspberry.sh @GAME@ armhf"
     "raspberry-arm64|./Raspberry.sh @GAME@ arm64"
+    "source|./source.sh"
 )
+# targets that are not per game: they run once, with the first game (their script does not take the game number)
+ONCE_TARGETS="source"
 
 BUMP=""; GAMES=""; ONLY=""; SKIP=""; DRY=0; TAG=1; DOCKER="${ROCKBOT_DOCKER:-0}"
 while [ $# -gt 0 ]; do
@@ -144,9 +147,10 @@ START_ALL=$(date +%s)
 for game in "${GAME_LIST[@]}"; do
     for t in "${SELECTED[@]}"; do
         name="${t%%|*}"; cmd="${t#*|}"
+        once=0; if in_list "$name" "$ONCE_TARGETS"; then once=1; [ "$game" = "${GAME_LIST[0]}" ] || continue; fi
         case "$cmd" in
             *@GAME@*) cmd="${cmd//@GAME@/$game}" ;;
-            *) cmd="$cmd $game" ;;
+            *) [ "$once" = 1 ] || cmd="$cmd $game" ;;
         esac
         if [ "$DOCKER" = 1 ]; then
             # target -> image (raspberry's script starts its own container, so it runs as is)
@@ -155,14 +159,14 @@ for game in "${GAME_LIST[@]}"; do
                 windows-*) image=windows ;;
                 gamecube) image=wii ;;       # same devkitPro as the Wii
                 raspberry-*) image="" ;;
-                android-firetv) image="" ;;   # the Docker image builds the Google Play package only: runs natively
+                android-firetv|source) image="" ;;   # the Docker image builds the Google Play package only: runs natively
                 *) image="$name" ;;   # a new port's target uses the image rockbot-<target> (see docs/Docker.md)
             esac
             [ -z "$image" ] || cmd="../docker/run.sh $image $cmd"
         fi
-        label="Rockbot $game / $name"
+        label="Rockbot $game / $name"; [ "$once" = 0 ] || label="Both games / $name"
         if [ "$DRY" = 1 ]; then echo "[dry run] $label: $cmd"; continue; fi
-        log="$LOG_DIR/${name}_rockbot$game.log"
+        log="$LOG_DIR/${name}_rockbot$game.log"; [ "$once" = 0 ] || log="$LOG_DIR/$name.log"
         echo "==> $label ..."
         start=$(date +%s)
         if $cmd > "$log" 2>&1 < /dev/null; then
