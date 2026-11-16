@@ -34,6 +34,7 @@ All take the game number (`1` or `2`) as the first argument (they ask when it is
 | Linux x64 | `linux.sh` / `deb.sh` / `appimage.sh` | `.tar.gz` / `.deb` / `.AppImage` | host g++ + SDL2 dev packages |
 | Windows | `win32.sh [1\|2] [sdl2\|sdl3] [x86_64\|i686]` | `_Win64_.zip` / `_Win32_.zip` | llvm-mingw (`.../SDK/Windows`) |
 | Android | `android.sh [1\|2\|3] [--no-sign] [--no-aab] [--firetv] [--sdl1\|--sdl2]` | `.apk`, `.aab`, symbols `.zip`; `--firetv`: `_FireTV_.apk` (SDL2; `--sdl1`: `_FireTV_SDL1_.apk`); `--sdl2` on the phone package: `_Android_SDL2_` | commandergenius + NDK r29 + Gradle (`.../SDK/Android`) |
+| Fire TV / Android TV | `firetv.sh [1\|2\|3] [--no-sign] [--sdl1]` | `Rockbot<N>_FireTV_<version>.apk` (SDL2; `--sdl1`: `_FireTV_SDL1_`) | same as Android (it calls `android.sh --firetv`) |
 | Raspberry Pi | `Raspberry.sh [1\|2] [armhf\|arm64]` | `.tar.gz` | Docker (`ports/raspberry`) |
 
 Notes:
@@ -48,9 +49,9 @@ Notes:
   (Play Console > release > Native debug symbols; Gradle does not embed them in the bundle here).
   `build/packages/android.sh sign <file>` signs an existing `.apk` or `.aab` (a file named `..._UNSIGNED`, made by `--no-sign`, gets its normal name); `android.sh check <apk>` checks that an APK can be installed (signed, aligned, right version) and `android.sh check-data` that it carries the game data; the build runs both.
   Package names: Rockbot 1 is `net.upperland.rockdroid` on Google Play and `net.upperland.rockbot` in the `--firetv` package (Amazon); Rockbot 2 is `net.upperland.rockdroid2` in both.
-  `--firetv` builds the Amazon Appstore package `Rockbot<N>_FireTV_<version>.apk` (adds the TV launcher entry, no bundle, no symbols;
+  `firetv.sh [1|2|3] [--no-sign] [--sdl1]` (`android.sh --firetv`) builds the Amazon Appstore package `Rockbot<N>_FireTV_<version>.apk` (adds the TV launcher entry, no bundle, no symbols;
   Amazon re-signs it). The Google Play package has no TV launcher entry on purpose: it is not a Google TV / Android TV app.
-  `release_all.sh` has it as its own target, `android-firetv` (runs `android.sh <N> --firetv` natively, also with `--docker`: the Android image builds the Google Play package only).
+  `release_all.sh` has it as its own target, `android-firetv` (runs `firetv.sh <N>`, which calls `android.sh <N> --firetv`, natively, also with `--docker`: the Android image builds the Google Play package only).
 - **Wii:** builds `boot.dol` (the SDL 1.2 Wii ports) natively. If `WII_SDK` is missing it is installed once
   by copying devkitPro out of the `devkitpro/devkitppc` Docker image (the only use of Docker). Not tested
   on hardware or an emulator yet.
