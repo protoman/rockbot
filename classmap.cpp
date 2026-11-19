@@ -1588,6 +1588,24 @@ bool classMap::is_obj_ignored_by_enemies(Uint8 obj_type)
 // collision_char_object must end right away (_obj_collision was set); temp_blocked can be cleared (jump item hit from below)
 bool classMap::enter_platform_object(character *charObj, object &temp_obj, int &temp_blocked, const short int y_inc, int temp_obj_y)
 {
+            // items that are picked up on touch are not platforms: landing on one must not end the jump (the player was left in the
+            // stand animation with the jump speed lost, and hung in the air for a moment before falling on)
+            switch (temp_obj.get_type()) {
+                case OBJ_ENERGY_PILL_SMALL:
+                case OBJ_ENERGY_PILL_BIG:
+                case OBJ_WEAPON_PILL_SMALL:
+                case OBJ_WEAPON_PILL_BIG:
+                case OBJ_ENERGY_TANK:
+                case OBJ_WEAPON_TANK:
+                case OBJ_SPECIAL_TANK:
+                case OBJ_LIFE:
+                case OBJ_ARMOR_ARMS:
+                case OBJ_ARMOR_BODY:
+                case OBJ_ARMOR_LEGS:
+                    return false;
+                default:
+                    break;
+            }
 
             if (charObj->is_jumping()) {
                 charObj->interrupt_jump();
