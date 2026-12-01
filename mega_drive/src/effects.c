@@ -5,6 +5,7 @@
 
 #include "resources.h"
 #include "stage.h"
+#include "dbgprint.h"
 #include "enemy.h"
 
 // PC timings in frames at 60 fps.
@@ -188,9 +189,16 @@ static void stars_update(void)
     if (!star_spr[0]) {
         star_seen = spr_gen;
         for (u8 i = 0; i < STAR_N; i++) {
-            star_spr[i] = SPR_addSprite(&fx_flash_sprite, star_x[i], star_y[i],
-                                        TILE_ATTR(PAL0, TRUE, FALSE, FALSE));
-            if (star_spr[i]) SPR_setAutoAnimation(star_spr[i], FALSE);
+            // Safe variant: a fragmented sprite VRAM pool (boss room: boss,
+            // shots, HUD) made the plain add return NULL and no star appeared.
+            star_spr[i] = SPR_addSpriteSafe(&fx_flash_sprite, star_x[i], star_y[i],
+                                            TILE_ATTR(PAL0, TRUE, FALSE, FALSE));
+            if (star_spr[i]) {
+                SPR_setAutoAnimation(star_spr[i], FALSE);
+            } else {
+                dbg_print("STAR %u: no sprite (free vram %u)\n", (unsigned)i,
+                          (unsigned)SPR_getFreeVRAM());
+            }
         }
         star_age = 0;
     }
