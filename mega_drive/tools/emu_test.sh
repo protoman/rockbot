@@ -12,7 +12,7 @@ set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # Native BlastEm 1.0.0 (same as tools/emu.sh EMU_BIN); override with BLASTEM=...
 BLASTEM="${BLASTEM:-/mnt/ExtraData/programas/blastem64-1.0.0/blastem}"
-ROM="$ROOT/out/rom.bin"
+ROM="$ROOT/out/RockbotMD.bin"
 WORK=/tmp/opencode/md-debug
 LOG="$WORK/debug.log"
 LIVE="$WORK/script.err"

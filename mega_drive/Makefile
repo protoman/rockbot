@@ -135,9 +135,16 @@ profile:
 
 .PHONY: run
 run: check-vram
-	bash tools/emu.sh start out/rom.bin
+	bash tools/emu.sh start out/RockbotMD.bin
 
 include $(GDK)/makefile.gen
+
+# The SDK's padROM step leaves the final image at out/rom.bin; the deliverable
+# is named RockbotMD.bin (out/release/rom.bin stays the SDK's intermediate).
+.PHONY: nameROM
+nameROM: padROM
+	@mv -f out/rom.bin out/RockbotMD.bin
+release debug: nameROM
 
 # rescomp consumes the generated res/ files: wait for the pipeline
 $(RES_O): $(ASSET_STAMP)

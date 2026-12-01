@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 source tools/emu.sh
 mkdir -p "$EMU_WORK"; rm -f "$EMU_WORK"/gl_*.png "$EMU_WORK/gl.stop"
 emu_running && { echo "an emulator is already running - not launching" >&2; exit 3; }
-emu_start "${1:-out/rom.bin}" >/dev/null 2>&1
+emu_start "${1:-out/RockbotMD.bin}" >/dev/null 2>&1
 sleep 3
 n=0; last=""
 while [ ! -e "$EMU_WORK/gl.stop" ] && [ $n -lt 400 ]; do
