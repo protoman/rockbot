@@ -91,6 +91,13 @@
 // spawn point: on the ground. Ground top is row 10 -> pixel 160
 // (PC row 11; the top PC row is cropped in convert_stage.py).
 #define SPAWN_X 144
+// Map a stage starts on (runStage: stage_load(0)); MD_TEST_MAP test builds
+// start elsewhere and respawn there too.
+#ifdef MD_TEST_TILE
+#define STAGE_START_MAP ((u8)MD_TEST_MAP)
+#else
+#define STAGE_START_MAP 0
+#endif
 #define SPAWN_Y (160 - PLAYER_BOX_B)
 
 Player player;
@@ -229,8 +236,20 @@ static void respawn_player(bool invuln)
     player.fire_prev = FALSE;
     s16 sx = SPAWN_X;
     s16 sy = spawn_ground_y(SPAWN_X);
-    if (!cp_active) enemies_reset();   // PC: a death resets the stage maps, killed enemies return
-    if (cp_active) {
+    if (!cp_active) {
+        // No checkpoint touched: the PC sends the player back to the stage
+        // start, which is map 0 even when the death happened in another room
+        // (DYNAMITE BOT: dying down a ladder respawned in the room below at
+        // the generic spawn column instead of at the stage start).
+        if (stage_current_map != STAGE_START_MAP) {
+            stage_load_in_place = FALSE;
+            stage_pending_camera_x = -1;
+            stage_load(STAGE_START_MAP);
+            sy = spawn_ground_y(SPAWN_X);   // terrain of the start map
+        } else {
+            enemies_reset();   // PC: a death resets the stage maps, killed enemies return
+        }
+    } else {
         // PC game.cpp:395: the checkpoint is the STAGE-wide respawn point, and
         // a death sends the player back to it even from another room (the PC
         // resets the stage maps and teleports there). The port used to honour
