@@ -129,6 +129,7 @@ static u16 freeze_t;
 static u8 freeze_wpn;
 
 bool enemies_freeze_active(void) { return freeze_t != 0; }
+void enemies_freeze_clear(void) { freeze_t = 0; }
 
 void enemies_freeze(u8 weapon)
 {
@@ -1724,7 +1725,11 @@ static Enemy *enemy_add(u8 def_i, s16 x, s16 y, s16 x_min, s16 x_max, u8 dir)
     if (e->spr) {
         SPR_setVisibility(e->spr, HIDDEN);
         if (e->spr) { e->d_vis = -1; e->d_x = 32000; }   // sprite touched outside the draw cache
-        spr_set_anim(e->spr, d->walk_n > 0 ? 1 : 0);
+        // A new enemy starts in its STAND row (bats: the hanging black ball);
+        // the per-frame update switches to the walk/fly row once it moves. It
+        // used to start in the walk row, which is what a room slide (no enemy
+        // update while it runs) showed: bats flying before they were awake.
+        spr_set_anim(e->spr, 0);
         SPR_setHFlip(e->spr, e->dir < 0);
     }
     return e;
@@ -1732,6 +1737,7 @@ static Enemy *enemy_add(u8 def_i, s16 x, s16 y, s16 x_min, s16 x_max, u8 dir)
 
 void enemies_reset(void)
 {
+    freeze_t = 0;                // a new life / room never inherits a running DYNAMITE freeze
     for (u8 i = 0; i < enemy_count; i++) {
         spr_release_guarded(&enemies[i].spr, spr_seen);
         enemies[i].alive = FALSE;

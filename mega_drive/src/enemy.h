@@ -32,6 +32,7 @@ void enemies_update(void);
 void enemies_freeze(u8 weapon);
 // TRUE while a player FREEZE effect (DYNAMITE FLASH) is running.
 bool enemies_freeze_active(void);
+void enemies_freeze_clear(void);   // end the DYNAMITE freeze at once (stars go with it)
 // QUAKE: damages every on-screen enemy standing on the ground (PC
 // damage_ground_npcs); called each frame while the quake shot lives.
 void enemies_quake_hit(u8 weapon);

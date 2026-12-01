@@ -1079,6 +1079,8 @@ static RunResult runStage(u8 stage)
             enemies_boss_death_pos(&boss_death_x, &boss_death_y);
             shots_reset();
             eshots_reset();
+            enemies_freeze_clear();     // DYNAMITE stars, bubbles, dust... end with the fight
+            effects_reset();
             explosion_ring_start(boss_death_x, boss_death_y);
         }
     }
@@ -1233,6 +1235,10 @@ static u16 draw_progressive(const char *str, u16 tx, u16 ty)
 // top, which is what the PC does (clear_area + player.show()).
 static void showStageClear(u8 stage, bool first_clear)
 {
+    // No lingering effect (DYNAMITE stars, bubbles, dust, teleport beam) may
+    // survive into the "you got" screen or the next stage.
+    enemies_freeze_clear();
+    effects_reset();
     // PC shows the acquired weapon on a first clear of stages 1..8 only
     // (game::got_weapon: currentStage != 0 && <= 8).
     if (!first_clear || stage < 1 || stage > 8) return;
