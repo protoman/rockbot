@@ -170,13 +170,19 @@ static void stars_release(void)
     star_age = 0;
 }
 
+static bool stars_any(void)
+{
+    for (u8 i = 0; i < STAR_N; i++) if (star_spr[i]) return TRUE;
+    return FALSE;
+}
+
 static void stars_update(void)
 {
     if (!enemies_freeze_active()) {
-        if (star_spr[0]) stars_release();
+        if (stars_any()) stars_release();
         return;
     }
-    if (star_spr[0] && star_seen != spr_gen) {      // pool recreated
+    if (star_seen != spr_gen && stars_any()) {      // pool recreated
         for (u8 i = 0; i < STAR_N; i++) star_spr[i] = NULL;
     }
     if (!star_placed) {
@@ -186,21 +192,22 @@ static void stars_update(void)
             star_y[i] = (s16)(random() % 216);
         }
     }
-    if (!star_spr[0]) {
+    // As many stars as the sprite engine can still give (a boss room is crowded:
+    // HUD, boss, player, shots). The first failure ends the pass, the stars that
+    // fit are kept, and the missing ones are retried every 16 frames.
+    if (!stars_any() || (star_age & 15) == 0) {
         star_seen = spr_gen;
         for (u8 i = 0; i < STAR_N; i++) {
-            // Safe variant: a fragmented sprite VRAM pool (boss room: boss,
-            // shots, HUD) made the plain add return NULL and no star appeared.
+            if (star_spr[i]) continue;
             star_spr[i] = SPR_addSpriteSafe(&fx_flash_sprite, star_x[i], star_y[i],
                                             TILE_ATTR(PAL0, TRUE, FALSE, FALSE));
-            if (star_spr[i]) {
-                SPR_setAutoAnimation(star_spr[i], FALSE);
-            } else {
+            if (!star_spr[i]) {
                 dbg_print("STAR %u: no sprite (free vram %u)\n", (unsigned)i,
                           (unsigned)SPR_getFreeVRAM());
+                break;
             }
+            SPR_setAutoAnimation(star_spr[i], FALSE);
         }
-        star_age = 0;
     }
     const s16 frame = (s16)((star_age++ / STAR_TICKS) % 3);
     for (u8 i = 0; i < STAR_N; i++)
