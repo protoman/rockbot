@@ -1838,6 +1838,10 @@ void enemies_update(void)
             // Freeze means exactly that: keep the enemy visible but skip its
             // AI/animation/gravity. Hiding it made DYNAMITE FLASH look like
             // every enemy had vanished.
+            // PC hit_duration is wall-clock: the intangible window of a frozen
+            // enemy keeps running, else its first hit locked every later shot out
+            // (MAGE BOT took one hit from DYNAMITE FLASH and then no damage).
+            if (e->hurt_timer) e->hurt_timer--;
             if (!e->frozen) {
                 e->frozen = 1;
                 e->moving = 0;

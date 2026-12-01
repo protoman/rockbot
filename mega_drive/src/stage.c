@@ -1118,8 +1118,27 @@ void stage_teleport_boss(u8 dest_map, u8 dest_tx, u8 dest_ty)
     if (pos_y < 0 || pos_y > 14) pos_y = 0;    // PC: > RES_H/TILESIZE
     s16 py = (pos_y - 1) * 16;                 // PC pos_y--; set_position
     player_place(px, py);
-    stage_arrival_camera(px + (PLAYER_BOX_L + PLAYER_BOX_R) / 2,
-                         py + (PLAYER_BOX_T + PLAYER_BOX_B) / 2);
+    // PC game.cpp:2570: the view lands on the first scroll lock at or left of
+    // the destination column (get_first_lock_on_left + set_scrolling), i.e. the
+    // boss room's own left wall, not centred on the player (that left the room
+    // half-scrolled and the boss out of reach until the player walked right).
+    // The port keeps the view 2 px inside the locked column (scroll_lock_span).
+    s16 lock_c = -1;
+    for (s16 c = dest_tx; c >= 0; c--)
+        if (column_locked(c)) { lock_c = c; break; }
+    const s16 focus_y = py + (PLAYER_BOX_T + PLAYER_BOX_B) / 2;
+    if (lock_c >= 0) {
+        s16 cam = (lock_c << 4) + 2;
+        const s16 fx = px + (PLAYER_BOX_L + PLAYER_BOX_R) / 2;
+        const s16 save = camera.x;
+        camera.x = cam;
+        scroll_lock_span(fx);          // right wall: never show past the next lock
+        cam = camera.x;
+        camera.x = save;
+        stage_arrival_camera_at(cam, focus_y);
+    } else {
+        stage_arrival_camera(px + (PLAYER_BOX_L + PLAYER_BOX_R) / 2, focus_y);
+    }
     // PC object.cpp:520 draws images/sprites/teleport_small.png at the
     // teleporter while it warps. The port warps in one frame, so the beam
     // plays at the destination instead — centred on the 29x29 player art,
