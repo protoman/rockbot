@@ -4,14 +4,14 @@
 PC draw::weapon_menu_show_player (graphic/draw.cpp:1021-1040) draws, next to the
 player portrait, the three installed armor pieces over a base icon:
 `images/backgrounds/player_armor_pieces.png` is 4 columns x 4 rows of 28x29 —
-one row per player, columns base / ARMS / BODY / LEGS.
+one row per player, columns base / ARMS / BODY / LEGS. Transparency is the
+(75,125,125) colorkey.
 
 A plane cannot stack transparent tiles, so the eight combinations are
-pre-composited here and the menu picks one (mask = player.armor bits). The art
-is quantised to the player's own PAL2 palette (the portrait next to it uses the
-same line), padded to 4x4 8x8 tiles.
+pre-composited over the panel pixels under them and drawn with the panel's
+PAL1 (plus the pieces' yellow); the menu picks one (mask = player.armor bits).
 
-Outputs: res/menu_armor_pal.png (reference), src/menu_armor_data.{c,h}
+Outputs: src/menu_armor_data.{c,h}
 Usage:  tools/convert_menu_armor.py [--preview out.png]
 """
 import argparse
@@ -24,56 +24,73 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PC_ART = os.path.join(ROOT, "data/games/Rockbot1/images/backgrounds/"
                             "player_armor_pieces.png")
 RES = os.path.join(ROOT, "res")
+PANEL_ART = os.path.join(ROOT, "..", "build/games/Rockbot1/images/backgrounds/"
+                               "classic_style_weapon_menu.png")
 SRC = os.path.join(ROOT, "src")
 
 CW, CH = 28, 29            # one icon cell in the PC art
 TILE = 8
-COLS, ROWS = 4, 4          # 32x32 padded frame
+COLS, ROWS = 5, 5          # 40x40 frame holding the icon at its PC position
+# PC (RES_W-36, 157), the panel art being cropped 16 px at the top.
+ICON_X, ICON_Y = 320 - 36, 157 - 16
+CELL_X, CELL_Y = ICON_X // 8, ICON_Y // 8
+OFFSET = (ICON_X % 8, ICON_Y % 8)
 PLAYERS = 4
 MASKS = 8                  # arms / body / legs
 
 
-def load_palette(player):
-    """PAL2 for that player, from the port's own sprite sheet."""
-    path = os.path.join(RES, f"player_p{player + 1}.png")
-    im = Image.open(path)
-    if im.mode != "P":
-        im = im.convert("P", palette=Image.ADAPTIVE, colors=16)
-    pal = im.getpalette()
-    return [tuple(pal[i * 3:i * 3 + 3]) for i in range(16)]
+KEY = (75, 125, 125)       # PC colorkey (defines.h:961)
+YELLOW = (227, 198, 12)    # piece colour, absent from the panel palette
+YELLOW_INDEX = 15          # free PAL1 entry (the panel uses 0..13)
+# Panel pixels under the frame (in the uncropped art).
+PANEL_X, PANEL_Y = CELL_X * TILE, CELL_Y * TILE + 16
 
 
-def nearest(palette, rgb, skip0=True):
-    best, bestd = 0, 1 << 30
-    for i, c in enumerate(palette):
-        if skip0 and i == 0:
-            continue
-        d = (c[0] - rgb[0]) ** 2 + (c[1] - rgb[1]) ** 2 + (c[2] - rgb[2]) ** 2
-        if d < bestd:
-            bestd, best = d, i
-    return best
+def load_palette():
+    """PAL1 while the menu is open: the panel palette plus the yellow."""
+    pal = Image.open(os.path.join(RES, "menu_tiles.png")).getpalette()
+    out = [tuple(pal[i * 3:i * 3 + 3]) for i in range(16)]
+    out[YELLOW_INDEX] = YELLOW
+    return out
+
+
+def nearest(palette, rgb):
+    # index 0 is transparent on a plane: never pick it
+    return min(range(1, 16),
+               key=lambda i: sum((a - b) ** 2 for a, b in zip(palette[i], rgb)))
 
 
 def cell(art, col, row):
-    return art.crop((col * CW, row * CH, (col + 1) * CW, (row + 1) * CH))
+    out = art.crop((col * CW, row * CH, (col + 1) * CW, (row + 1) * CH))
+    out.putdata([(0, 0, 0, 0) if c[:3] == KEY else c for c in out.getdata()])
+    return out
 
 
-def compose(base, pieces, mask):
-    out = base.copy()
+def compose(panel, base, pieces, mask):
+    out = panel.copy()
+    out.alpha_composite(base, OFFSET)
     for i, piece in enumerate(pieces):
         if mask & (1 << i):
-            out.alpha_composite(piece)
+            out.alpha_composite(piece, OFFSET)
+    return out
+
+
+def frames(art):
+    """All PLAYERS x MASKS icons as 32x32 RGB images over the panel."""
+    panel = Image.open(PANEL_ART).convert("RGBA").crop(
+        (PANEL_X, PANEL_Y, PANEL_X + COLS * TILE, PANEL_Y + ROWS * TILE))
+    out = []
+    for p in range(PLAYERS):
+        base = cell(art, 0, p)
+        pieces = [cell(art, 1, p), cell(art, 2, p), cell(art, 3, p)]
+        out += [compose(panel, base, pieces, m) for m in range(MASKS)]
     return out
 
 
 def to_indices(img, palette):
     px = img.load()
-    out = [[0] * (COLS * TILE) for _ in range(ROWS * TILE)]
-    for y in range(ROWS * TILE):
-        for x in range(COLS * TILE):
-            r, g, b, a = px[x, y] if (x < CW and y < CH) else (0, 0, 0, 0)
-            out[y][x] = nearest(palette, (r, g, b)) if a >= 128 else 0
-    return out
+    return [[nearest(palette, px[x, y][:3]) for x in range(COLS * TILE)]
+            for y in range(ROWS * TILE)]
 
 
 def tiles_from(indices):
@@ -100,19 +117,14 @@ def main():
     if art.size != (CW * 4, CH * 4):
         sys.exit(f"{PC_ART}: expected {CW*4}x{CH*4}, got {art.size}")
 
-    data = []
-    for p in range(PLAYERS):
-        palette = load_palette(p)
-        base = cell(art, 0, p)
-        pieces = [cell(art, 1, p), cell(art, 2, p), cell(art, 3, p)]
-        for mask in range(MASKS):
-            data.append(tiles_from(to_indices(compose(base, pieces, mask),
-                                              palette)))
+    palette = load_palette()
+    images = frames(art)
+    data = [tiles_from(to_indices(im, palette)) for im in images]
 
     ntiles = ROWS * COLS
     with open(os.path.join(SRC, "menu_armor_data.c"), "w") as f:
         f.write("// Generated by tools/convert_menu_armor.py - do not edit.\n")
-        f.write("// PC player_armor_pieces.png: 4 players x 8 masks, 4x4 tiles.\n")
+        f.write("// PC player_armor_pieces.png: 4 players x 8 masks, 5x5 tiles.\n")
         f.write('#include "menu_armor_data.h"\n\n')
         f.write(f"const u32 menu_armor_tiles[4][8][{ntiles * 8}] = {{\n")
         for p in range(PLAYERS):
@@ -130,6 +142,12 @@ def main():
         f.write("#ifndef MENU_ARMOR_DATA_H\n#define MENU_ARMOR_DATA_H\n\n")
         f.write("#include <genesis.h>\n\n")
         f.write(f"#define MENU_ARMOR_TILES {ntiles}\n")
+        f.write(f"#define MENU_ARMOR_SIDE {COLS}\n")
+        f.write(f"#define MENU_ARMOR_COL {CELL_X}\n")
+        f.write(f"#define MENU_ARMOR_ROW {CELL_Y}\n")
+        f.write(f"#define MENU_ARMOR_YELLOW_INDEX {YELLOW_INDEX}\n")
+        r, g, b = (v >> 5 for v in YELLOW)
+        f.write(f"#define MENU_ARMOR_YELLOW 0x{(b << 9) | (g << 5) | (r << 1):04X}\n")
         f.write("extern const u32 menu_armor_tiles[4][8][MENU_ARMOR_TILES * 8];\n\n")
         f.write("#endif\n")
 
@@ -140,15 +158,9 @@ def main():
         # contact sheet: one row per player, masks left to right
         sheet = Image.new("RGB", (MASKS * COLS * TILE, PLAYERS * ROWS * TILE),
                           (0, 0, 0))
-        for p in range(PLAYERS):
-            palette = load_palette(p)
-            base = cell(art, 0, p)
-            pieces = [cell(art, 1, p), cell(art, 2, p), cell(art, 3, p)]
-            for mask in range(MASKS):
-                img = compose(base, pieces, mask)
-                thumb = Image.new("RGB", (COLS * TILE, ROWS * TILE), (0, 0, 0))
-                thumb.paste(img, (0, 0), img)
-                sheet.paste(thumb, (mask * COLS * TILE, p * ROWS * TILE))
+        for i, im in enumerate(images):
+            sheet.paste(im.convert("RGB"),
+                        ((i % MASKS) * COLS * TILE, (i // MASKS) * ROWS * TILE))
         sheet.save(args.preview)
         print(f"wrote {args.preview}")
     return 0

@@ -224,6 +224,9 @@ def build_steps():
     cm = PCGAME + "/images/backgrounds/classic_style_weapon_menu.png"
     add("tiles_menu", ["tools/img2tiles.py", cm, "--name", "menu", "--crop-top", "16"],
         common("img2tiles.py") + [cm])
+    armor = DATA + "/images/backgrounds/player_armor_pieces.png"
+    add("menu_armor", ["tools/convert_menu_armor.py"],
+        common("convert_menu_armor.py") + [armor, cm])
     add("title64", ["tools/title64.py", "--name", "title64", "--crop-h", "224",
                     "--rekey", "219,36,182=255,36,182", "--rekey", "219,109,73=255,146,36",
                     "--rekey", "219,182,146=182,109,73",

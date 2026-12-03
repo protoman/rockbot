@@ -1945,3 +1945,18 @@ lives, `character::get_projectile_max_shots`; the owner wants the buster free.)
 
 **Fix** (`src/shot.c`): the normal-fire live count skips `charged` shots.
 Charged fire still counts every live shot.
+
+## BUG-057 — In-game menu armor icon: only the last piece shows (DONE 2026-12-03)
+
+**Report** (PocketGO): with several armor parts installed only one shows.
+
+**Cause**: `convert_menu_armor.py` composited `player_armor_pieces.png` by alpha,
+but the PNG marks transparency with the (75,125,125) colorkey and is fully
+opaque, so each piece painted over the ones below. The icon was also 11 px lower
+than on PC, over the panel border.
+
+**Fix**: key the colour out, composite over the panel pixels at the PC position
+(5x5 tiles in the tooltip/dialog block), draw with PAL1 + the pieces' yellow.
+The converter is now part of `build_assets.py`.
+
+**Check**: `tools/check_armor_icons.py` (29 errors before, 0 after).

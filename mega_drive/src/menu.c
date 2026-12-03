@@ -356,21 +356,25 @@ static void draw_weapon_line(void)
 }
 
 // PC weapon_menu_show_player (draw.cpp:1021-1040): the installed armor pieces
-// are drawn as icons at the panel's right edge (x = RES_W-36, y = 157). The PC
-// art is 4x4 tiles (28x29 padded), so it fits the dialog-panel tile block,
-// which is unused while the menu is open.
+// over a base icon, next to the portrait. The pre-composited art (28x29 at its
+// PC position) is 25 tiles: it borrows the tooltip + dialog-panel blocks
+// (672..701), both unused while the menu is open and reloaded when shown.
+_Static_assert(SPR_TOOLTIP_TILE_BASE + MENU_ARMOR_SIDE * MENU_ARMOR_SIDE <=
+               SPR_CFG_BLACK_TILE, "armor icon overruns its tile block");
 static void draw_armor_icons(void)
 {
     const u8 p = player_number() & 3;
     const u8 mask = (u8)(player.armor & 7);
-    VDP_loadTileData(menu_armor_tiles[p][mask], SPR_DLG_TILE_BASE,
+    VDP_loadTileData(menu_armor_tiles[p][mask], SPR_TOOLTIP_TILE_BASE,
                      MENU_ARMOR_TILES, DMA_QUEUE);
-    for (u8 r = 0; r < 4; r++) {
-        for (u8 c = 0; c < 4; c++) {
+    for (u8 r = 0; r < MENU_ARMOR_SIDE; r++) {
+        for (u8 c = 0; c < MENU_ARMOR_SIDE; c++) {
             VDP_setTileMapXY(BG_A,
-                             TILE_ATTR_FULL(PLAYER_PAL, FALSE, FALSE, FALSE,
-                                            SPR_DLG_TILE_BASE + r * 4 + c),
-                             (u16)(35 + c), (u16)(19 + r));
+                             TILE_ATTR_FULL(PAL1, FALSE, FALSE, FALSE,
+                                            SPR_TOOLTIP_TILE_BASE +
+                                                r * MENU_ARMOR_SIDE + c),
+                             (u16)(MENU_ARMOR_COL + c),
+                             (u16)(MENU_ARMOR_ROW + r));
         }
     }
 }
@@ -462,7 +466,12 @@ bool menu_open(u16 weapon_mask)
     const u8 old_bg_index = VDP_getBackgroundColor();
     VDP_setEnable(FALSE);
     pal_load(PAL0, menu_pal0);
-    pal_load(PAL1, menu_pal.data);
+    {
+        u16 pal1[16];
+        for (u8 i = 0; i < 16; i++) pal1[i] = menu_pal.data[i];
+        pal1[MENU_ARMOR_YELLOW_INDEX] = MENU_ARMOR_YELLOW;
+        pal_load(PAL1, pal1);
+    }
     pal_load(PAL3, menu_icons_pal.data);
     VDP_setEnable(TRUE);
 
