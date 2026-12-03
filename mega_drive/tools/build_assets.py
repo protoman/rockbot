@@ -198,7 +198,9 @@ def build_steps():
         [DATA + "/game_enemy_list_3_1_2.dat", DATA + "/stages_v301.dat"])
     tiles = [("gotbg", IMAGES + "/shared/config_bg.png", ["--crop-h", "224"]),
              ("dlg_panel", IMAGES + "/backgrounds/dialog.png", []),
-             ("boss_intro_bg", IMAGES + "/backgrounds/boss_intro/boss_intro_bg.png", ["--crop-h", "224"]),
+             # nearest-level rounding turns the panel and band blues green (BUG-065)
+             ("boss_intro_bg", IMAGES + "/backgrounds/boss_intro/boss_intro_bg.png",
+              ["--crop-h", "224", "--replace", "30,92,154:36,73,146", "--replace", "8,25,42:0,0,36"]),
              ("psel_bg", IMAGES + "/backgrounds/player_selection.png", ["--crop-h", "224"]),
              ("psel_p1", IMAGES + "/backgrounds/player_select_p1.png", []),
              ("psel_p2", IMAGES + "/backgrounds/player_select_p2.png", []),

@@ -2042,3 +2042,14 @@ a sprite model that aborts on a bad release: clean, at most 27 sprites.
 animation, DMA, heap, anything hardware-specific. BUG-060 (stale sprite release
 after LEAVE STAGE) corrupts the sprite list and may have been the cause if a
 stage had been left before in that session.
+
+## BUG-065 — Boss intro backdrop is green instead of blue (DONE)
+
+**Report**: in the ending's boss intros the background should be blue, it is green.
+**Cause**: no colorkey or clear-area involved (the art has no keyed pixel).
+`img2tiles.py` rounds each channel to the nearest MD level: the panel blue
+(30,92,154) became (36,109,146) and the band (8,25,42) became (0,36,36).
+The stage boss intro uses the same art, so it was affected too.
+**Fix**: `--replace` for those two colours in `build_assets.py`:
+(36,73,146) and (0,0,36). Not seen on screen.
+**Check**: `tools/check_intro_blue.py`.

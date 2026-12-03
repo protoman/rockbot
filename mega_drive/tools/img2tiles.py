@@ -59,7 +59,7 @@ def main():
                          "punching it made the backdrop show through as "
                          "black bars.")
     ap.add_argument("--replace", action="append", default=[],
-                    metavar="R,G,B:RRGGBB",
+                    metavar="R,G,B:R,G,B",
                     help="replace one source colour before quantising "
                          "(repeatable). The title art's background is the "
                          "game colorkey off by a few units; it must become "
