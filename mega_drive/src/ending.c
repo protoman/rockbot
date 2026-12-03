@@ -568,7 +568,9 @@ static void parade_bg_load(void)
     SYS_doVBlankProcess();
 }
 
-// Redraws the backdrop (it also wipes the previous page's text).
+// Redraws the backdrop and wipes the previous page's text. The backdrop lives
+// on BG_B: the font's background is transparent, so a glyph written over the
+// backdrop's own plane replaced its tile and showed a black box.
 static void parade_bg_draw(void)
 {
     u16 *cells = screen_cells(BOSS_INTRO_BG_MAP_W * BOSS_INTRO_BG_MAP_H);
@@ -577,7 +579,7 @@ static void parade_bg_draw(void)
     for (u16 i = 0; i < BOSS_INTRO_BG_MAP_W * BOSS_INTRO_BG_MAP_H; i++)
         cells[i] = TILE_ATTR_FULL(PARADE_BG_PAL, FALSE, FALSE, FALSE,
                                   PARADE_BG_BASE + boss_intro_bg_map[i]);
-    VDP_setTileMapDataRect(BG_A, cells, 0, 0, BOSS_INTRO_BG_MAP_W,
+    VDP_setTileMapDataRect(BG_B, cells, 0, 0, BOSS_INTRO_BG_MAP_W,
                            BOSS_INTRO_BG_MAP_H, BOSS_INTRO_BG_MAP_W, CPU);
 }
 

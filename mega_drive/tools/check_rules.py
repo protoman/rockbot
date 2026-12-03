@@ -170,8 +170,13 @@ RULES = [
     ("menu-armor-line",
      "the in-game menu shows the installed armor pieces (PC "
      "draw::weapon_menu_show_player)",
-     [("src/menu.c", r"draw_armor_line\(\);")],
+     [("src/menu.c", r"draw_armor_icons\(\);")],
      []),
+    ("parade-backdrop-plane",
+     "the ending parade backdrop is on BG_B and its text on BG_A: on one plane "
+     "every glyph replaced a backdrop tile and showed a black box",
+     [("src/ending.c", r"VDP_setTileMapDataRect\(BG_B, cells, 0, 0, BOSS_INTRO_BG_MAP_W")],
+     [("src/ending.c", r"VDP_setTileMapDataRect\(BG_A, cells, 0, 0, BOSS_INTRO_BG_MAP_W")]),
     ("menu-tank-use",
      "the in-game menu can use a reserve tank (PC class_config.cpp:218 row 6 "
      "+ BTN_ATTACK); player_use_tank() used to have no caller",

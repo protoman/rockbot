@@ -1960,3 +1960,14 @@ than on PC, over the panel border.
 The converter is now part of `build_assets.py`.
 
 **Check**: `tools/check_armor_icons.py` (29 errors before, 0 after).
+
+## BUG-058 — Ending boss/enemy parade: text in black boxes (DONE 2026-12-03)
+
+**Report** (PocketGO): "bosses intro" in the ending, colorkey not working.
+
+**Cause**: the sprites are fine (checked offline on a magenta sheet); the
+backdrop and the text shared BG_A, so every glyph replaced a backdrop tile and
+its transparent background showed black over the blue panel.
+
+**Fix**: `parade_bg_draw` puts the backdrop on BG_B, text stays on BG_A.
+**Check**: `check_rules.py` rule `parade-backdrop-plane`. Not seen on screen.
