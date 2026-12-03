@@ -33,9 +33,12 @@ Sprite *SPR_addSprite(const SpriteDefinition *def, s16 x, s16 y, u16 attr)
     return s;
 }
 
+u32 host_sprite_releases;
+
 void SPR_releaseSprite(Sprite *s)
 {
     if (!s) return;
+    host_sprite_releases++;
     s->definition = NULL;
 }
 

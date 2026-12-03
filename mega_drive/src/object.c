@@ -335,10 +335,9 @@ static void door_free(MapObj *o)
     if (!o->door) return;
     const u8 slot = (u8)(o->door - 1);
     for (u8 i = 0; i < DOOR_MAX; i++) {
-        if (door_slices[slot][i]) {
-            SPR_releaseSprite(door_slices[slot][i]);
-            door_slices[slot][i] = NULL;
-        }
+        // guarded: after a pool restart (leave stage, boss intro...) these
+        // slots belong to whatever spawned since - usually the new enemies.
+        spr_release_guarded(&door_slices[slot][i], spr_seen);
     }
     o->door = 0;
 }

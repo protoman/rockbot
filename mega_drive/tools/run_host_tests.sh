@@ -22,6 +22,11 @@ $CC $CFLAGS -o "$OUT/door_block_test" \
     src/object.c tests/host/stubs.c tests/host/door_block_test.c
 "$OUT/door_block_test"
 
+echo "== stale sprite handles across a pool restart"
+$CC $CFLAGS -o "$OUT/stale_sprite_test" \
+    src/object.c tests/host/stubs.c tests/host/stale_sprite_test.c
+"$OUT/stale_sprite_test"
+
 echo "== castle path (PC draw_castle_path parity)"
 python3 tools/convert_castle_path.py >/dev/null
 $CC $CFLAGS -o "$OUT/castle_path_test" \

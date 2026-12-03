@@ -1983,3 +1983,17 @@ freeze (player's weapon), so the boss's FLASH froze the player without stars.
 **Fix**: stars also run while `player_freeze_active()`; the player freeze ends
 with the fight like the enemy one.
 **Check**: `check_rules.py` rule `boss-flash-stars`. Not seen on screen.
+
+## BUG-060 — After LEAVE STAGE, the next stage's enemies turn into objects (DONE 2026-12-03)
+
+**Report** (PocketGO): leave DYNAMITE through the menu, enter APE: some enemies
+are drawn as energy tanks / save points.
+
+**Cause**: `door_free()` released the door slices without the pool-generation
+check. `stage_load` runs `enemies_reset()` (new sprites) and then
+`objects_reset()`, which released the PREVIOUS stage's door handles - now the
+new enemies' slots. The next objects took those slots; the enemies kept moving
+them.
+
+**Fix**: `spr_release_guarded` for the slices.
+**Check**: `tests/host/stale_sprite_test.c` (4 stale releases before, 0 after).
