@@ -426,5 +426,6 @@ extern const SpriteDefinition proj_32_sprite;
 extern const SpriteDefinition proj_33_sprite;
 extern const SpriteDefinition proj_34_sprite;
 extern const SpriteDefinition proj_35_sprite;
+extern const SpriteDefinition beam_parts_sprite;
 
 #endif // _RES_RESOURCES_H_

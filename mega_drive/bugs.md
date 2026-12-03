@@ -2017,3 +2017,16 @@ The port also let a second quake be fired while one ran, spending gauge.
 
 **Fix** (`src/shot.c`): life 102; weapons honour their projectile `max_shots`.
 **Check**: `tools/check_quake_kill.py` (failed on 3 points before).
+
+## BUG-063 — DESTRIN TANK's LARGE BEAM stays on the tank (DONE 2026-12-03)
+
+**Report** (PocketGO). **PC** (`projectilelib.cpp` LARGE_BEAM): left cap, one
+16 px middle per step and right cap, growing 16 px every 20 ms for 20 steps.
+
+**Cause**: the port showed one 48 px frame and only grew the hitbox (in a `u8`
+width, which wrapped past 255 px).
+
+**Fix**: 32x32 piece sheet (`beam_parts`), layout in `src/beam.h`, pieces drawn
+by `beam_draw()`; starts as two caps at the muzzle; a shield stops it without
+reflecting (PC). Many pieces on one line may flicker. Not seen on screen.
+**Check**: `tests/host/beam_test.c` (layout).

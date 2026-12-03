@@ -27,6 +27,10 @@ $CC $CFLAGS -o "$OUT/stale_sprite_test" \
     src/object.c tests/host/stubs.c tests/host/stale_sprite_test.c
 "$OUT/stale_sprite_test"
 
+echo "== large beam layout"
+$CC $CFLAGS -o "$OUT/beam_test" tests/host/beam_test.c
+"$OUT/beam_test"
+
 echo "== castle path (PC draw_castle_path parity)"
 python3 tools/convert_castle_path.py >/dev/null
 $CC $CFLAGS -o "$OUT/castle_path_test" \

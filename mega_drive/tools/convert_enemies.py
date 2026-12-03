@@ -449,6 +449,26 @@ def emit_proj_sprite(rec, palette, save=True):
     return name, cw, ch, frames, times
 
 
+def emit_beam_sprite():
+    """LARGE BEAM pieces (src/beam.h): the PC draws a 48px art as left cap,
+    N middles and right cap. 32x32 cells, one row per piece kind
+    (LEFT, RIGHT, MID, CAPS), one column per animation frame."""
+    im, _ = load_indexed(os.path.join(IMAGES, "projectiles", "beam_pink.png"))
+    frames, h = im.width // 48, im.height
+    out = Image.new("P", (frames * 32, 4 * 32), 0)
+    out.putpalette(im.getpalette())
+    for f in range(frames):
+        cap_l, mid, cap_r = (im.crop((f * 48 + c * 16, 0, f * 48 + c * 16 + 16, h))
+                             for c in range(3))
+        for row, (a, b) in enumerate(((cap_l, mid), (mid, cap_r),
+                                      (mid, mid), (cap_l, cap_r))):
+            out.paste(a, (f * 32, row * 32))
+            out.paste(b, (f * 32 + 16, row * 32))
+    out.save(os.path.join(RES, "beam_parts.png"))
+    anim = "[" + ",".join(["0"] * frames) + "]"
+    return f'SPRITE beam_parts_sprite "beam_parts.png" 32p 32p FAST [{anim * 4}]'
+
+
 # ---------------------------------------------------------------- sheets
 
 def load_indexed(path):
@@ -948,6 +968,7 @@ extern const EnemyProj {PFX}_enemy_proj[{UP}_ENEMY_PROJ_MAX];
         res_lines[line.split()[1]] = line
     if STAGE_INDEX == 0:
         emit_explosion_sprite()
+        res_lines["beam_parts_sprite"] = emit_beam_sprite()
         for pid in sorted(proj_spr):
             name, cw, ch, frames, times = proj_spr[pid]
             tl = ",".join(str(t) for t in times)

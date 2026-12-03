@@ -1,4 +1,5 @@
 #include "eshot.h"
+#include "beam.h"
 
 #include "stage.h"
 #include "player.h"
@@ -21,7 +22,8 @@ typedef struct {
     s16 x0, y0;          // fire origin (ARC)
     s16 dx, dy;          // per-frame velocity
     u8 speed;
-    u8 dmg, w, h;
+    u8 dmg, h;
+    s16 w;               // s16: LARGE_BEAM grows past 255 px
     u8 traj;
     u8 proj_id;
     u8 owner;            // enemy index that fired it (0xFF = world/player)
@@ -42,6 +44,47 @@ static EShot shots[ESHOT_MAX];
 #define CIRCLE_FRAMES 216
 u8 eshot_current_owner = 0xFF;
 static u16 spr_seen;    // sprite-engine generation of the handles below
+
+// LARGE BEAM pieces (src/beam.h). Its projectile record allows one alive.
+static Sprite *beam_spr[BEAM_MAX_PIECES];
+static u16 beam_seen;
+
+static void beam_release(void)
+{
+    for (u8 i = 0; i < BEAM_MAX_PIECES; i++)
+        spr_release_guarded(&beam_spr[i], beam_seen);
+}
+
+// Place the pieces of the live beam; only the ones on screen own a sprite.
+static void beam_draw(void)
+{
+    const EShot *s = NULL;
+    for (u8 i = 0; i < ESHOT_MAX; i++)
+        if (shots[i].on && shots[i].traj == TRAJ_LARGE_BEAM) { s = &shots[i]; break; }
+    if (!s) { beam_release(); return; }
+    if (beam_seen != spr_gen) beam_release();      // forgets the stale handles
+    beam_seen = spr_gen;
+
+    s16 off[BEAM_MAX_PIECES];
+    u8 kind[BEAM_MAX_PIECES];
+    const u8 n = beam_layout(s->w, off, kind);
+    for (u8 i = 0; i < BEAM_MAX_PIECES; i++) {
+        const s16 x = (i < n) ? (s16)(s->x + off[i] - camera.x) : -32;
+        if (x <= -32 || x >= 320) {
+            spr_release_guarded(&beam_spr[i], beam_seen);
+            continue;
+        }
+        if (!beam_spr[i]) {
+            beam_spr[i] = SPR_addSpriteSafe(&beam_parts_sprite, x, s->y - camera.y,
+                                            TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
+            if (!beam_spr[i]) continue;
+            SPR_setAutoAnimation(beam_spr[i], FALSE);
+        }
+        spr_set_anim(beam_spr[i], kind[i]);
+        spr_set_frame(beam_spr[i], (s->age / 6) & 1);   // PC 100 ms per frame
+        SPR_setPosition(beam_spr[i], x, s->y - camera.y);
+    }
+}
 
 static u8 count_proj(u8 proj_id)
 {
@@ -161,6 +204,7 @@ void eshots_reset(void)
         spr_release_guarded(&shots[i].spr, spr_seen);
         shots[i].on = FALSE;
     }
+    beam_release();
 }
 
 // PC projectile::show() mirrors the projectile art by its direction; the art
@@ -225,10 +269,13 @@ static bool fire_impl(s16 x, s16 y, s16 dir, u8 proj_id, bool aim)
     for (u8 i = 0; i < ESHOT_MAX; i++) {
         EShot *s = &shots[i];
         if (s->on) continue;
-        s->spr = SPR_addSprite(p->spr, x - camera.x, y - camera.y,
-                               TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
+        // the beam has no sprite of its own: beam_draw() builds it from pieces
+        s->spr = (p->traj == TRAJ_LARGE_BEAM)
+                     ? NULL
+                     : SPR_addSprite(p->spr, x - camera.x, y - camera.y,
+                                     TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
         spr_seen = spr_gen;
-        if (!s->spr) return FALSE;
+        if (!s->spr && p->traj != TRAJ_LARGE_BEAM) return FALSE;
         if (p->traj == TRAJ_CHAIN) SPR_setAutoAnimation(s->spr, FALSE);   // frame = current length
         s->x = x - p->w / 2;
         s->y = y - p->h / 2;
@@ -258,6 +305,10 @@ static bool fire_impl(s16 x, s16 y, s16 dir, u8 proj_id, bool aim)
         s->age = 0;
         s->on = TRUE;
         s->reflected = FALSE;
+        if (s->traj == TRAJ_LARGE_BEAM) {   // PC: starts as the two caps, from the muzzle
+            s->w = 2 * BEAM_STEP;
+            s->x = (s16)((dir < 0) ? x - s->w : x);
+        }
         eshot_flip(s);          // art faces right: mirror when flying left
         // PC projectile::play_sfx(true): the projectile table's own sound (enemies
         // play no default shot sound)
@@ -331,6 +382,9 @@ void eshots_set_visible(bool visible)
     for (u8 i = 0; i < ESHOT_MAX; i++)
         if (shots[i].spr)
             SPR_setVisibility(shots[i].spr, visible ? VISIBLE : HIDDEN);
+    for (u8 i = 0; i < BEAM_MAX_PIECES; i++)
+        if (beam_spr[i] && beam_seen == spr_gen)
+            SPR_setVisibility(beam_spr[i], visible ? VISIBLE : HIDDEN);
 }
 
 // PC projectilelib.cpp:677: a live QUAKE projectile shakes the screen one
@@ -482,11 +536,11 @@ void eshots_update(void)
             // grows by `speed` per update until the art is fully out, then
             // retracts the same way. Only the visible slice hurts.
             if (s->status == 0) {
-                s->w = (u8)(s->w + s->speed);
+                s->w += s->speed;
                 if (s->w >= s->w0) { s->w = s->w0; s->status = 1; }
             } else {
                 if (s->w <= s->speed) { kill(s); continue; }
-                s->w = (u8)(s->w - s->speed);
+                s->w -= s->speed;
             }
             s16 ox, oy, ow, oh;
             s8 odir;
@@ -521,24 +575,19 @@ void eshots_update(void)
             }
             break;
         }
-        case TRAJ_LARGE_BEAM: {
-            // PC projectilelib.cpp:162/239: 3-frame beam that grows one frame
-            // width every LARGE_BEAM_DELAY (20ms, i.e. per frame here). The MD
-            // art is a single 48x29 sheet, so the hitbox grows while the
-            // sprite already shows the full width.
+        case TRAJ_LARGE_BEAM:
+            // PC move_large_beam: every 20 ms (2 frames here) the beam gains
+            // 16 px towards its direction, then ends after 20 steps.
             if (s->step_t++ >= 1) {
                 s->step_t = 0;
-                s->status++;
-                const s16 fw = (s16)(s->w0 / 3);
-                if (s->dir < 0) s->x = (s16)(s->x - fw);
-                s->w = (u8)(fw * (2 + s->status));
-                if ((s16)s->status > (320 / (fw ? fw : 16))) {
+                if (++s->status > BEAM_MAX_STEPS) {
                     kill(s);
                     continue;
                 }
+                if (s->dir < 0) s->x -= BEAM_STEP;
+                s->w += BEAM_STEP;
             }
             break;
-        }
         case TRAJ_FALL_BOMB:
             if (!s->boom) {
                 s->y += s->speed;
@@ -578,6 +627,8 @@ void eshots_update(void)
         if (!bomb_fuse && pl < r && pr > l && pt < b && pb > t) {
             // PC classnpc.cpp:518: a shielded player reflects the shot (except
             // bombs/lightning/slash); otherwise it damages and vanishes.
+            // PC reflect(): the beam cannot be reflected; a shield stops it
+            if (player_is_shielding() && s->traj == TRAJ_LARGE_BEAM) continue;
             if (player_is_shielding() && s->traj != TRAJ_BOMB &&
                 s->traj != 22 && s->traj != 27) {
                 s->reflected = TRUE;
@@ -607,6 +658,7 @@ void eshots_update(void)
             SPR_setPosition(s->spr, px - camera.x, s->y - camera.y);
         }
     }
+    beam_draw();
 }
 
 // PC character::is_using_circle_weapon(): the owner has exactly one projectile
