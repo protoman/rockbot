@@ -17,7 +17,9 @@
 #define SHOT_CHARGE_SPEED 5   // fallback; the table's value (5) is used
 #define SHOT_COOLDOWN 10   // frames between shots (design choice, not in data)
 #define SHOT_CIRCLE_FRAMES 216 // PC _effect_timer 3600 ms for CENTERED
-#define SHOT_QUAKE_LIFE 60 // ~1s for the stationary QUAKE shot
+// PC projectile::move_quake: 51 shake steps of 20 ms (one per 2 frames). Longer
+// than the boss hit window (90), so one use hits a boss twice, as on PC.
+#define SHOT_QUAKE_LIFE 102
 
 typedef struct {
     Sprite *spr;
@@ -153,6 +155,9 @@ void shot_fire(s16 x, s16 y, s16 dir, s16 dy)
     u8 live = 0;
     for (u8 i = 0; i < SHOT_MAX; i++) if (shots[i].on && !shots[i].charged) live++;
     if (live >= player_max_shots()) return;      // PC player.max_shots
+    // PC: a weapon is also capped by its projectile (QUAKE 1: a second press
+    // would only spend 4 more gauge).
+    if (w != 0 && pd->max_shots && live >= pd->max_shots) return;
 
     // PC simultaneous_shots (BETABOT fires 2 per press): the extra shot
     // spawns one tile BEHIND the first and 5px lower (character.cpp:761-771).

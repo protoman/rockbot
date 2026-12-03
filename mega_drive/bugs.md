@@ -2006,3 +2006,14 @@ the stage select, or the intro stage again while it is unbeaten.
 **Fix** (`src/main.c`): `playSession` handles `RUN_LEFT` that way; a stage that
 fails to load (`RUN_FAILED`, BUG-040) still goes to the title.
 **Check**: `check_rules.py` rule `leave-to-stage-select`. Not seen on screen.
+
+## BUG-062 — APE QUAKE runs out before the DYNAMITE boss dies (DONE 2026-12-03)
+
+**Report** (PocketGO). DYNAMITE BOT (36 HP) takes x4 from the quake.
+
+**Cause**: the quake lived 60 frames, under the 90-frame boss hit window, so a
+use hit once (7 uses = 28 damage). The PC's lasts 102 frames and hits twice (56).
+The port also let a second quake be fired while one ran, spending gauge.
+
+**Fix** (`src/shot.c`): life 102; weapons honour their projectile `max_shots`.
+**Check**: `tools/check_quake_kill.py` (failed on 3 points before).
