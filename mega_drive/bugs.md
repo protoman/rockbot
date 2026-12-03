@@ -2030,3 +2030,15 @@ width, which wrapped past 255 px).
 by `beam_draw()`; starts as two caps at the muzzle; a shield stops it without
 reflecting (PC). Many pieces on one line may flicker. Not seen on screen.
 **Check**: `tests/host/beam_test.c` (layout).
+
+## BUG-064 — Crash after idling in the DYNAMITE stage (OPEN, not reproduced)
+
+**Report** (PocketGO): left the game running without moving; it crashed.
+
+**Tried** (`tools/run_idle_sim.sh`): the real enemy/eshot/effects/explosion/
+object code on stage 6, player still at 43 spots, 20 min each, ASan/UBSan and
+a sprite model that aborts on a bad release: clean, at most 27 sprites.
+**Not covered**: player damage/death/respawn, `stage_load`, music, tile
+animation, DMA, heap, anything hardware-specific. BUG-060 (stale sprite release
+after LEAVE STAGE) corrupts the sprite list and may have been the cause if a
+stage had been left before in that session.

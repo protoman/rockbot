@@ -74,9 +74,11 @@ typedef struct {
     u16 w, h;
     const u16 *data;
 } Palette;
+typedef struct { u8 timer; } AnimationFrame;
+typedef struct { u8 numFrame; AnimationFrame **frames; } Animation;
 typedef struct {
     u16 numAnimation;
-    const u16 **animations;
+    Animation **animations;
     const TileSet **tilesets;
     const Palette *palette;
 } SpriteDefinition;
@@ -93,6 +95,7 @@ typedef struct Map Map;
 typedef struct Sprite Sprite;
 struct Sprite {
     const SpriteDefinition *definition;
+    const Animation *animation;
     s16 x, y;
     s16 animInd, frameInd;
     u16 status;
