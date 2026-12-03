@@ -433,9 +433,10 @@ static void showAbout(void)
 // runStage outcome: the caller drives the PC stage loop
 // (leave_stage -> stage select / game over -> restart intro or select).
 typedef enum {
-    RUN_LEFT = 0,        // LEAVE STAGE from the pause menu -> title
+    RUN_LEFT = 0,        // LEAVE STAGE from the pause menu -> stage select
     RUN_CLEARED,         // boss defeated, stage mask + progress saved
     RUN_GAME_OVER,       // lives exhausted, GAME OVER shown
+    RUN_FAILED,          // the stage could not be loaded -> title
 } RunResult;
 
 static void showStageClear(u8 stage, bool first_clear);
@@ -516,7 +517,7 @@ static RunResult runStage(u8 stage)
     if (!stage_map_ready()) {
         // BUG-040: no heap for MAP_create. Entering the stage loop with a NULL
         // map crashed while drawing it; go back to the title instead.
-        return RUN_LEFT;
+        return RUN_FAILED;
     }
     player_init();
     hud_init();
@@ -1311,16 +1312,22 @@ static void showStageClear(u8 stage, bool first_clear)
 }
 
 // PC game loop after leave_stage(): the stage select drives the next stage.
-// A game over on the intro stage restarts it (sceneslib pick_stage); any
-// other game over / clear goes back to the select. The final castle stage
+// Leaving or a game over while the intro stage is unbeaten restarts it
+// (sceneslib pick_stage); otherwise leave / game over / clear go to the select. The final castle stage
 // plays its ending and returns to the title.
 static void playSession(u8 stage)
 {
     while (TRUE) {
         RunResult r = runStage(stage);
-        if (r == RUN_LEFT) return;
+        if (r == RUN_FAILED) return;
         if (r == RUN_CLEARED && stage == 13) return;
-        if (r == RUN_GAME_OVER &&
+        if (r == RUN_LEFT) {
+            // PC game::leave_stage(): drop the stage's music, sprites and
+            // scroll before the next screen takes the planes.
+            textScreenBegin();
+            sprites_end();
+        }
+        if (r != RUN_CLEARED &&
             !(save_slot_stages(current_save_slot) & 1u)) {
             stage = 0;              // intro still unbeaten: restart it
             continue;

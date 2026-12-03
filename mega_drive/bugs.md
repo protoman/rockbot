@@ -1997,3 +1997,12 @@ them.
 
 **Fix**: `spr_release_guarded` for the slices.
 **Check**: `tests/host/stale_sprite_test.c` (4 stale releases before, 0 after).
+
+## BUG-061 — LEAVE STAGE returned to the title (DONE 2026-12-03)
+
+**Report** (PocketGO). **PC**: `game::leave_stage()` saves, then `pick_stage()`:
+the stage select, or the intro stage again while it is unbeaten.
+
+**Fix** (`src/main.c`): `playSession` handles `RUN_LEFT` that way; a stage that
+fails to load (`RUN_FAILED`, BUG-040) still goes to the title.
+**Check**: `check_rules.py` rule `leave-to-stage-select`. Not seen on screen.

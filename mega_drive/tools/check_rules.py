@@ -182,6 +182,11 @@ RULES = [
      "projectilelib.cpp:99 enables the flash for either owner)",
      [("src/effects.c", r"!enemies_freeze_active\(\) && !player_freeze_active\(\)")],
      []),
+    ("leave-to-stage-select",
+     "LEAVE STAGE goes to the stage select (or restarts the unbeaten intro "
+     "stage), not to the title (PC game::leave_stage -> pick_stage)",
+     [("src/main.c", r"if \(r == RUN_FAILED\) return;")],
+     [("src/main.c", r"if \(r == RUN_LEFT\) return;")]),
     ("menu-tank-use",
      "the in-game menu can use a reserve tank (PC class_config.cpp:218 row 6 "
      "+ BTN_ATTACK); player_use_tank() used to have no caller",
