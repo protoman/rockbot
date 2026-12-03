@@ -187,6 +187,8 @@ void player_block_jump(u16 frames);
 // Enemy FREEZE weapon (DYNAMITE FLASH): no input for 3500 ms, except while the
 // post-hit invulnerability runs (PC classPlayer::execute).
 void player_freeze(void);
+bool player_freeze_active(void);   // frozen by an enemy FLASH (stars show)
+void player_freeze_clear(void);
 
 // Death sequence: player_is_dying() while dead; player_death_update() ticks
 // it and respawns at the checkpoint when lives remain, returning FALSE when

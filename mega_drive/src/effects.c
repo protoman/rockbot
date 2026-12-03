@@ -7,6 +7,7 @@
 #include "stage.h"
 #include "dbgprint.h"
 #include "enemy.h"
+#include "player.h"
 
 // PC timings in frames at 60 fps.
 #define DUST_TICKS     10          // 160 ms (character.cpp:1681)
@@ -178,7 +179,9 @@ static bool stars_any(void)
 
 static void stars_update(void)
 {
-    if (!enemies_freeze_active()) {
+    // PC projectilelib.cpp:99: the flash runs for a freeze fired by EITHER
+    // side - the player's weapon (enemies frozen) or the boss (player frozen).
+    if (!enemies_freeze_active() && !player_freeze_active()) {
         if (stars_any()) stars_release();
         return;
     }

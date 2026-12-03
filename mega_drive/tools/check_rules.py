@@ -177,6 +177,11 @@ RULES = [
      "every glyph replaced a backdrop tile and showed a black box",
      [("src/ending.c", r"VDP_setTileMapDataRect\(BG_B, cells, 0, 0, BOSS_INTRO_BG_MAP_W")],
      [("src/ending.c", r"VDP_setTileMapDataRect\(BG_A, cells, 0, 0, BOSS_INTRO_BG_MAP_W")]),
+    ("boss-flash-stars",
+     "the DYNAMITE stars also show while a boss's FLASH holds the player (PC "
+     "projectilelib.cpp:99 enables the flash for either owner)",
+     [("src/effects.c", r"!enemies_freeze_active\(\) && !player_freeze_active\(\)")],
+     []),
     ("menu-tank-use",
      "the in-game menu can use a reserve tank (PC class_config.cpp:218 row 6 "
      "+ BTN_ATTACK); player_use_tank() used to have no caller",

@@ -994,6 +994,8 @@ void player_check_scroll_lock(u16 pad)
 }
 
 void player_freeze(void) { freeze_frames = 210; }
+bool player_freeze_active(void) { return freeze_frames != 0; }
+void player_freeze_clear(void) { freeze_frames = 0; }
 
 // PC classPlayer::block_jump: only while standing on the ground.
 void player_block_jump(u16 frames) { if (player.on_ground) jump_lock = frames; }

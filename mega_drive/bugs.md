@@ -1971,3 +1971,15 @@ its transparent background showed black over the blue panel.
 
 **Fix**: `parade_bg_draw` puts the backdrop on BG_B, text stays on BG_A.
 **Check**: `check_rules.py` rule `parade-backdrop-plane`. Not seen on screen.
+
+## BUG-059 — No FLASH stars when the DYNAMITE boss uses the weapon (DONE 2026-12-03)
+
+**Report** (PocketGO): stars still not showing during the Dynamite fight.
+
+**Cause**: the PC enables the flash for a freeze fired by either side
+(`projectilelib.cpp:99`); the port keyed the stars only on the enemies'
+freeze (player's weapon), so the boss's FLASH froze the player without stars.
+
+**Fix**: stars also run while `player_freeze_active()`; the player freeze ends
+with the fight like the enemy one.
+**Check**: `check_rules.py` rule `boss-flash-stars`. Not seen on screen.
